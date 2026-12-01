@@ -2,13 +2,45 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
   User, UserRole, Grant, Tranche, Milestone, Transaction, 
   DocumentEvidence, BudgetCategory, SubmissionPackage, NotificationItem,
+<<<<<<< HEAD
   RejectionReasonCode, TrancheStatus, DiscussionThread, DiscussionTargetType
+=======
+  RejectionReasonCode, TrancheStatus, DiscussionThread, DiscussionTargetType,
+  TeamMember, StaffRole, StaffWorkspace, EmailMessage, EmailCategory, EmailPreferences, EmailServerStatus, SLARulesConfig
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 } from '../types';
 import { 
   DEMO_USERS, INITIAL_GRANTS, INITIAL_TRANCHES, INITIAL_MILESTONES, 
   INITIAL_BUDGET_CATEGORIES, INITIAL_DOCUMENTS, INITIAL_TRANSACTIONS, 
+<<<<<<< HEAD
   INITIAL_SUBMISSIONS, INITIAL_NOTIFICATIONS, INITIAL_DISCUSSION_THREADS
+=======
+  INITIAL_SUBMISSIONS, INITIAL_NOTIFICATIONS, INITIAL_DISCUSSION_THREADS,
+  INITIAL_TEAM_MEMBERS, INITIAL_SENT_EMAILS, INITIAL_EMAIL_PREFERENCES, INITIAL_SLA_RULES,
+  STAFF_ROLE_META
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 } from '../data/mockData';
+
+export type CurrencyCode = 'USD' | 'FRW';
+
+export interface SendEmailPayload {
+  to: string;
+  toName?: string;
+  from?: string;
+  subject: string;
+  body: string;
+  category: EmailCategory;
+  actionLink?: string;
+  actionLabel?: string;
+}
+
+export interface InviteMemberPayload {
+  email: string;
+  name?: string;
+  role: StaffRole;
+  workspace: StaffWorkspace;
+  note?: string;
+}
 
 interface AppContextType {
   currentUser: User;
@@ -16,6 +48,13 @@ interface AppContextType {
   switchRole: (role: UserRole) => void;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
+  
+  // Currency Management
+  currency: CurrencyCode;
+  setCurrency: (currency: CurrencyCode) => void;
+  toggleCurrency: () => void;
+  fxRateUSDToFRW: number;
+  formatMoney: (amountInUSD: number, options?: { showCode?: boolean; decimals?: number }) => string;
   
   // Grants & Tranches
   grants: Grant[];
@@ -63,7 +102,31 @@ interface AppContextType {
 
   // Notifications
   notifications: NotificationItem[];
+  addNotification: (notif: Omit<NotificationItem, 'id' | 'timestamp' | 'read'>) => void;
   markNotificationAsRead: (id: string) => void;
+  markAllNotificationsAsRead: () => void;
+
+  // Staff / Team Directory & Invitations
+  teamMembers: TeamMember[];
+  inviteTeamMember: (payload: InviteMemberPayload) => { member: TeamMember; email: EmailMessage };
+  resendTeamInvite: (memberId: string) => EmailMessage | null;
+  acceptTeamInvite: (emailOrCode: string) => TeamMember | null;
+  updateTeamMemberRole: (memberId: string, role: StaffRole) => void;
+  toggleTeamMemberStatus: (memberId: string) => void;
+  removeTeamMember: (memberId: string) => void;
+
+  // Email Outbox & Preferences
+  sentEmails: EmailMessage[];
+  sendEmail: (payload: SendEmailPayload) => EmailMessage;
+  retryEmail: (emailId: string) => Promise<void>;
+  emailPreferences: EmailPreferences;
+  updateEmailPreferences: (prefs: EmailPreferences) => void;
+  emailServerStatus: EmailServerStatus;
+  refreshEmailServerStatus: () => Promise<EmailServerStatus>;
+
+  // SLA Rules
+  slaRules: SLARulesConfig;
+  updateSLARules: (rules: SLARulesConfig) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -78,6 +141,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return localStorage.getItem('grantstack_theme') === 'dark';
   });
 
+  const [currency, setCurrencyState] = useState<CurrencyCode>(() => {
+    const saved = localStorage.getItem('grantstack_currency');
+    return saved === 'FRW' ? 'FRW' : 'USD';
+  });
+
+  // Current market exchange rate: 1 USD ≈ 1,420 FRW
+  const fxRateUSDToFRW = 1420;
+
+  const setCurrency = (curr: CurrencyCode) => {
+    setCurrencyState(curr);
+    localStorage.setItem('grantstack_currency', curr);
+  };
+
+  const toggleCurrency = () => {
+    setCurrencyState(prev => {
+      const next = prev === 'USD' ? 'FRW' : 'USD';
+      localStorage.setItem('grantstack_currency', next);
+      return next;
+    });
+  };
+
+  const formatMoney = (amountInUSD: number, options?: { showCode?: boolean; decimals?: number }) => {
+    if (isNaN(amountInUSD)) return '0';
+    const isFRW = currency === 'FRW';
+    const converted = isFRW ? amountInUSD * fxRateUSDToFRW : amountInUSD;
+    const dec = options?.decimals !== undefined ? options.decimals : (isFRW ? 0 : 2);
+    
+    const formattedNum = converted.toLocaleString(undefined, {
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec,
+    });
+
+    if (options?.showCode) {
+      return isFRW ? `${formattedNum} FRW` : `$${formattedNum} USD`;
+    }
+    return isFRW ? `${formattedNum} FRW` : `$${formattedNum}`;
+  };
+
   const [grants, setGrants] = useState<Grant[]>(INITIAL_GRANTS);
   const [activeGrant, setActiveGrant] = useState<Grant>(INITIAL_GRANTS[0]);
   const [tranches, setTranches] = useState<Tranche[]>(INITIAL_TRANCHES);
@@ -88,6 +189,88 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [submissions, setSubmissions] = useState<SubmissionPackage[]>(INITIAL_SUBMISSIONS);
   const [discussionThreads, setDiscussionThreads] = useState<DiscussionThread[]>(INITIAL_DISCUSSION_THREADS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => {
+    try {
+      const saved = localStorage.getItem('grantstack_team');
+      return saved ? JSON.parse(saved) : INITIAL_TEAM_MEMBERS;
+    } catch {
+      return INITIAL_TEAM_MEMBERS;
+    }
+  });
+
+  const [sentEmails, setSentEmails] = useState<EmailMessage[]>(() => {
+    try {
+      const saved = localStorage.getItem('grantstack_emails');
+      return saved ? JSON.parse(saved) : INITIAL_SENT_EMAILS;
+    } catch {
+      return INITIAL_SENT_EMAILS;
+    }
+  });
+
+  const [emailPreferences, setEmailPreferences] = useState<EmailPreferences>(() => {
+    try {
+      const saved = localStorage.getItem('grantstack_email_prefs');
+      return saved ? JSON.parse(saved) : INITIAL_EMAIL_PREFERENCES;
+    } catch {
+      return INITIAL_EMAIL_PREFERENCES;
+    }
+  });
+
+  const [slaRules, setSlaRules] = useState<SLARulesConfig>(() => {
+    try {
+      const saved = localStorage.getItem('grantstack_sla_rules');
+      return saved ? JSON.parse(saved) : INITIAL_SLA_RULES;
+    } catch {
+      return INITIAL_SLA_RULES;
+    }
+  });
+
+  const [emailServerStatus, setEmailServerStatus] = useState<EmailServerStatus>({
+    serverUp: false,
+    configured: false,
+    gmailUser: null,
+    catchAllTo: null,
+  });
+
+  const refreshEmailServerStatus = async (): Promise<EmailServerStatus> => {
+    try {
+      const res = await fetch('/api/email/status');
+      if (!res.ok) throw new Error('Email status check failed');
+      const data = (await res.json()) as EmailServerStatus;
+      setEmailServerStatus(data);
+      return data;
+    } catch {
+      const offline: EmailServerStatus = {
+        serverUp: false,
+        configured: false,
+        gmailUser: null,
+        catchAllTo: null,
+      };
+      setEmailServerStatus(offline);
+      return offline;
+    }
+  };
+
+  useEffect(() => {
+    void refreshEmailServerStatus();
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('grantstack_team', JSON.stringify(teamMembers));
+  }, [teamMembers]);
+
+  useEffect(() => {
+    localStorage.setItem('grantstack_emails', JSON.stringify(sentEmails));
+  }, [sentEmails]);
+
+  useEffect(() => {
+    localStorage.setItem('grantstack_email_prefs', JSON.stringify(emailPreferences));
+  }, [emailPreferences]);
+
+  useEffect(() => {
+    localStorage.setItem('grantstack_sla_rules', JSON.stringify(slaRules));
+  }, [slaRules]);
 
   useEffect(() => {
     localStorage.setItem('grantstack_user', JSON.stringify(currentUser));
@@ -240,6 +423,263 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
+<<<<<<< HEAD
+=======
+  const nowUtcLabel = () => {
+    const iso = new Date().toISOString();
+    return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+  };
+
+  const addNotification = (notif: Omit<NotificationItem, 'id' | 'timestamp' | 'read'>) => {
+    const item: NotificationItem = {
+      ...notif,
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: 'Just now',
+      read: false,
+    };
+    setNotifications(prev => [item, ...prev]);
+  };
+
+  const markNotificationAsRead = (id: string) => {
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+  };
+
+  const markAllNotificationsAsRead = () => {
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+  };
+
+  const dispatchToEmailServer = async (emailMsg: EmailMessage) => {
+    try {
+      const res = await fetch('/api/email/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: emailMsg.to,
+          toName: emailMsg.toName,
+          subject: emailMsg.subject,
+          body: emailMsg.body,
+          category: emailMsg.category,
+          actionLink: emailMsg.actionLink,
+          actionLabel: emailMsg.actionLabel,
+          appOrigin: typeof window !== 'undefined' ? window.location.origin : '',
+        }),
+      });
+      const data = await res.json();
+      if (data?.ok && data?.mode === 'GMAIL_SMTP') {
+        setSentEmails(prev =>
+          prev.map(em =>
+            em.id === emailMsg.id
+              ? {
+                  ...em,
+                  status: 'DELIVERED',
+                  deliveryMode: 'GMAIL_SMTP',
+                  deliveredTo: data.deliveredTo || em.to,
+                  deliveryDetail: data.redirectedFromExample
+                    ? `Delivered to Gmail (${data.deliveredTo}) via demo catch-all routing`
+                    : `Delivered to Gmail (${data.deliveredTo || em.to})`,
+                }
+              : em
+          )
+        );
+      } else {
+        setSentEmails(prev =>
+          prev.map(em =>
+            em.id === emailMsg.id
+              ? {
+                  ...em,
+                  status: data?.mode === 'FAILED' ? 'QUEUED' : 'DELIVERED',
+                  deliveryMode: data?.mode === 'FAILED' ? 'FAILED' : 'OUTBOX_ONLY',
+                  deliveryDetail: data?.reason || 'Saved in local outbox only. Configure Gmail SMTP to deliver.',
+                }
+              : em
+          )
+        );
+      }
+    } catch {
+      setSentEmails(prev =>
+        prev.map(em =>
+          em.id === emailMsg.id
+            ? {
+                ...em,
+                status: 'DELIVERED',
+                deliveryMode: 'OUTBOX_ONLY',
+                deliveryDetail: 'Local email server offline — saved in Email Outbox (use "Open in Gmail" or run npm run dev).',
+              }
+            : em
+        )
+      );
+    }
+  };
+
+  const sendEmail = (payload: SendEmailPayload): EmailMessage => {
+    const emailId = `email-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const emailMsg: EmailMessage = {
+      id: emailId,
+      to: payload.to.trim(),
+      toName: payload.toName,
+      from: payload.from || emailServerStatus.gmailUser || 'noreply@grantledger.app',
+      subject: payload.subject.trim(),
+      body: payload.body.trim(),
+      category: payload.category,
+      sentAt: nowUtcLabel(),
+      status: 'QUEUED',
+      deliveryMode: 'OUTBOX_ONLY',
+      deliveryDetail: 'Dispatching via local Gmail SMTP relay...',
+      actionLink: payload.actionLink,
+      actionLabel: payload.actionLabel,
+    };
+    setSentEmails(prev => [emailMsg, ...prev]);
+    void dispatchToEmailServer(emailMsg);
+    return emailMsg;
+  };
+
+  const retryEmail = async (emailId: string) => {
+    const target = sentEmails.find(e => e.id === emailId);
+    if (!target) return;
+    setSentEmails(prev =>
+      prev.map(em =>
+        em.id === emailId
+          ? { ...em, status: 'QUEUED', deliveryDetail: 'Retrying Gmail SMTP delivery...' }
+          : em
+      )
+    );
+    await dispatchToEmailServer(target);
+  };
+
+  const inviteTeamMember = (payload: InviteMemberPayload): { member: TeamMember; email: EmailMessage } => {
+    const meta = STAFF_ROLE_META[payload.role];
+    const cleanEmail = payload.email.trim().toLowerCase();
+    const derivedName = payload.name?.trim() || cleanEmail.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const inviteCode = `GRANT-2026-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const timestamp = nowUtcLabel();
+
+    const newMember: TeamMember = {
+      id: `tm-${Date.now()}`,
+      name: derivedName,
+      email: cleanEmail,
+      role: payload.role,
+      roleLabel: meta.label,
+      workspace: payload.workspace || meta.workspace,
+      status: 'INVITED',
+      joined: 'Invited just now',
+      permissions: meta.permissions,
+      inviteCode,
+      lastEmailedAt: timestamp,
+    };
+
+    setTeamMembers(prev => {
+      const existingIdx = prev.findIndex(m => m.email.toLowerCase() === cleanEmail);
+      if (existingIdx >= 0) {
+        const copy = [...prev];
+        copy[existingIdx] = { ...copy[existingIdx], role: payload.role, roleLabel: meta.label, permissions: meta.permissions, inviteCode, lastEmailedAt: timestamp };
+        return copy;
+      }
+      return [newMember, ...prev];
+    });
+
+    const orgLabel = (payload.workspace || meta.workspace) === 'INSTITUTION' ? 'Riverbend Innovation Trust' : 'Tembo Agritech Ltd';
+    const emailMsg = sendEmail({
+      to: cleanEmail,
+      toName: derivedName,
+      subject: `Invitation to ${orgLabel} workspace on Grant Ledger (${meta.label})`,
+      body: `Hello ${derivedName},\n\n${currentUser.name} invited you to join ${orgLabel} as ${meta.label} on Grant Ledger.\n\nInvitation Code: ${inviteCode}\nPermissions Scope: ${meta.permissions}${payload.note?.trim() ? `\n\nMessage from ${currentUser.name}:\n"${payload.note.trim()}"` : ''}\n\nClick the button below to accept your invitation and set your password.`,
+      category: 'INVITATION',
+      actionLink: `/auth/register?code=${encodeURIComponent(inviteCode)}&email=${encodeURIComponent(cleanEmail)}`,
+      actionLabel: 'Accept Workspace Invitation',
+    });
+
+    addNotification({
+      title: 'Team Invitation Sent',
+      message: `Invitation email dispatched to ${derivedName} (${cleanEmail}) as ${meta.label}.`,
+      type: 'COMMENT',
+      actionUrl: '/startup/team',
+    });
+
+    return { member: newMember, email: emailMsg };
+  };
+
+  const resendTeamInvite = (memberId: string): EmailMessage | null => {
+    const member = teamMembers.find(m => m.id === memberId);
+    if (!member) return null;
+
+    const code = member.inviteCode || `GRANT-2026-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const timestamp = nowUtcLabel();
+
+    setTeamMembers(prev => prev.map(m => m.id === memberId ? { ...m, inviteCode: code, lastEmailedAt: timestamp } : m));
+
+    const orgLabel = member.workspace === 'INSTITUTION' ? 'Riverbend Innovation Trust' : 'Tembo Agritech Ltd';
+    return sendEmail({
+      to: member.email,
+      toName: member.name,
+      subject: `Reminder: Your invitation to ${orgLabel} on Grant Ledger`,
+      body: `Hello ${member.name},\n\nThis is a reminder that your workspace invitation to ${orgLabel} (${member.roleLabel}) is waiting.\n\nInvitation Code: ${code}\n\nOpen the registration link below to complete setup.`,
+      category: 'INVITATION',
+      actionLink: `/auth/register?code=${encodeURIComponent(code)}&email=${encodeURIComponent(member.email)}`,
+      actionLabel: 'Complete Account Setup',
+    });
+  };
+
+  const acceptTeamInvite = (emailOrCode: string): TeamMember | null => {
+    const query = emailOrCode.trim().toLowerCase();
+    let acceptedMember: TeamMember | null = null;
+    const todayLabel = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    setTeamMembers(prev => prev.map(m => {
+      if (m.email.toLowerCase() === query || (m.inviteCode && m.inviteCode.toLowerCase() === query) || m.id === emailOrCode) {
+        acceptedMember = { ...m, status: 'ACTIVE', joined: todayLabel };
+        return acceptedMember;
+      }
+      return m;
+    }));
+
+    if (acceptedMember) {
+      const m = acceptedMember as TeamMember;
+      sendEmail({
+        to: m.email,
+        toName: m.name,
+        subject: `Welcome to Grant Ledger — Your ${m.roleLabel} access is active`,
+        body: `Hello ${m.name},\n\nYour workspace account is now active with role ${m.roleLabel}.\nPermissions: ${m.permissions}`,
+        category: 'SYSTEM',
+        actionLink: m.workspace === 'INSTITUTION' ? '/institution/dashboard' : '/startup/dashboard',
+        actionLabel: 'Open Workspace',
+      });
+    }
+    return acceptedMember;
+  };
+
+  const updateTeamMemberRole = (memberId: string, role: StaffRole) => {
+    const meta = STAFF_ROLE_META[role];
+    setTeamMembers(prev => prev.map(m => m.id === memberId ? {
+      ...m,
+      role,
+      roleLabel: meta.label,
+      permissions: meta.permissions,
+    } : m));
+  };
+
+  const toggleTeamMemberStatus = (memberId: string) => {
+    setTeamMembers(prev => prev.map(m => {
+      if (m.id !== memberId) return m;
+      if (m.status === 'INVITED') {
+        return { ...m, status: 'ACTIVE', joined: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) };
+      }
+      return { ...m, status: m.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' };
+    }));
+  };
+
+  const removeTeamMember = (memberId: string) => {
+    setTeamMembers(prev => prev.filter(m => m.id !== memberId));
+  };
+
+  const updateEmailPreferences = (prefs: EmailPreferences) => {
+    setEmailPreferences(prefs);
+  };
+
+  const updateSLARules = (rules: SLARulesConfig) => {
+    setSlaRules(rules);
+  };
+
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   const submitTranchePackage = (
     trancheId: string,
     transactionIds: string[],
@@ -286,6 +726,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? { ...tx, submissionStatus: 'SUBMITTED', isLocked: true }
       : tx
     ));
+<<<<<<< HEAD
+=======
+
+    if (emailPreferences.trancheUpdates) {
+      sendEmail({
+        to: 'david.o@riverbend-trust.org',
+        toName: 'David O.',
+        subject: `New tranche submission ready for review (${newSub.startupName})`,
+        body: `Submission ${newSub.id} was signed by ${signedBy} (${targetTransactions.length} line items, ${formatMoney(totalClaimed, { showCode: true })}).\nValidation Ref: ${validationRef}`,
+        category: 'SUBMISSION',
+        actionLink: '/institution/reviews',
+        actionLabel: 'Review Submission',
+      });
+    }
+
+    addNotification({
+      title: 'Tranche Package Submitted',
+      message: `Signed by ${signedBy} (${targetTransactions.length} line items). Review notification emailed to Riverbend Innovation Trust.`,
+      type: 'COMMENT',
+      actionUrl: '/startup/tranches',
+    });
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   };
 
   const reconcileDisbursement = (
@@ -334,6 +796,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return g;
     }));
+
+    sendEmail({
+      to: 'amani@tembo-agritech.example',
+      toName: 'Amani Ndegwa',
+      subject: `Disbursement reconciled · Ref ${paymentRef}`,
+      body: `Good news! An off-platform disbursement of ${formatMoney(amount, { showCode: true })} (Wire Ref: ${paymentRef}, Date: ${transferDate}) has been reconciled and posted to your grant ledger.`,
+      category: 'DISBURSEMENT',
+      actionLink: '/startup/tranches',
+      actionLabel: 'View Tranche Workspace',
+    });
+
+    addNotification({
+      title: 'Disbursement Reconciled',
+      message: `${formatMoney(amount, { showCode: true })} confirmed with reference ${paymentRef}. Email receipt sent to startup.`,
+      type: 'TRANCHE_UNLOCKED',
+      actionUrl: '/startup/tranches',
+    });
   };
 
   const addDiscussionReply = (
@@ -388,10 +867,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? { ...thread, status: resolved ? 'RESOLVED' : 'OPEN' }
       : thread
     ));
+<<<<<<< HEAD
   };
 
   const markNotificationAsRead = (id: string) => {
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+=======
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   };
 
   return (
@@ -401,6 +883,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       switchRole,
       isDarkMode,
       toggleDarkMode,
+      currency,
+      setCurrency,
+      toggleCurrency,
+      fxRateUSDToFRW,
+      formatMoney,
       grants,
       activeGrant,
       setActiveGrant,
@@ -426,7 +913,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addDiscussionReply,
       setDiscussionThreadResolved,
       notifications,
-      markNotificationAsRead
+      addNotification,
+      markNotificationAsRead,
+      markAllNotificationsAsRead,
+      teamMembers,
+      inviteTeamMember,
+      resendTeamInvite,
+      acceptTeamInvite,
+      updateTeamMemberRole,
+      toggleTeamMemberStatus,
+      removeTeamMember,
+      sentEmails,
+      sendEmail,
+      retryEmail,
+      emailPreferences,
+      updateEmailPreferences,
+      emailServerStatus,
+      refreshEmailServerStatus,
+      slaRules,
+      updateSLARules
     }}>
       {children}
     </AppContext.Provider>

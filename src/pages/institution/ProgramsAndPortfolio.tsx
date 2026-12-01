@@ -277,6 +277,12 @@ export const GrantPrograms: React.FC = () => {
 // Program Detail Screen matching B-04
 export const ProgramDetail: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'grants' | 'rules' | 'access' | 'activity'>('grants');
+<<<<<<< HEAD
+=======
+  const [programNotice, setProgramNotice] = useState<string | null>(null);
+  const [programName, setProgramName] = useState('Climate-Smart Agriculture Accelerator 2026');
+  const [isEditingName, setIsEditingName] = useState(false);
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 
   // Exact grantees from B-04 screenshot:
   const grantees = [
@@ -335,17 +341,54 @@ export const ProgramDetail: React.FC = () => {
       {/* Header matching B-04 */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
+<<<<<<< HEAD
           <h1 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
             Climate-Smart Agriculture Accelerator 2026
           </h1>
+=======
+          {isEditingName ? (
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={programName}
+                onChange={(e) => setProgramName(e.target.value)}
+                className="px-3 py-1.5 border border-[#0E6466] rounded-md text-lg font-serif text-[#16213A] bg-white"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditingName(false);
+                  setProgramNotice(`Saved program title "${programName}".`);
+                  setTimeout(() => setProgramNotice(null), 3000);
+                }}
+                className="px-3 py-1.5 rounded-md bg-[#0E6466] text-white text-xs font-medium"
+              >
+                Save
+              </button>
+            </div>
+          ) : (
+            <h1 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
+              {programName}
+            </h1>
+          )}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           <p className="text-xs text-[#5A6275] mt-1 font-sans">
             Pool $600,000 · Committed $520,000 · Disbursed & reconciled $210,000 · Review SLA 10 business days
           </p>
         </div>
 
         <div className="flex items-center gap-2">
+<<<<<<< HEAD
           <button className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition">
             Edit program
+=======
+          <button
+            type="button"
+            onClick={() => setIsEditingName((v) => !v)}
+            className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition"
+          >
+            {isEditingName ? 'Cancel edit' : 'Edit program'}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           </button>
           <Link
             to="/institution/programs/setup-grant"
@@ -356,6 +399,15 @@ export const ProgramDetail: React.FC = () => {
         </div>
       </div>
 
+<<<<<<< HEAD
+=======
+      {programNotice && (
+        <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs font-medium">
+          {programNotice}
+        </div>
+      )}
+
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-[#DDD8CC] text-xs font-medium">
         <button

@@ -259,10 +259,13 @@ export const VerificationReportPage: React.FC = () => {
           </div>
         </div>
       </div>
+<<<<<<< HEAD
 
       <p className="text-[11px] text-[#5A6275] leading-relaxed">
         Assumption: the release equals approved claims up to the tranche ceiling. If Riverbend pays fixed tranche amounts instead, this KPI becomes "Release $50,000.00 · claims verified".
       </p>
+=======
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     </div>
   );
 };
@@ -495,6 +498,7 @@ export const ReviewQueuePage: React.FC = () => {
         </div>
       </div>
 
+<<<<<<< HEAD
       {/* Bottom 2 Banners matching D-05 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         <div className="p-5 bg-[#FEF3C7] border border-[#F59E0B]/30 rounded-xl flex items-start gap-3 text-xs text-[#92400E]">
@@ -514,6 +518,13 @@ export const ReviewQueuePage: React.FC = () => {
           <p className="text-xs text-[#5A6275]">
             New submissions assigned to you will appear here, and you'll get an email.
           </p>
+=======
+      {/* SLA Alert Banner */}
+      <div className="p-4 bg-[#FEF3C7] border border-[#F59E0B]/30 rounded-xl flex items-start gap-3 text-xs text-[#92400E]">
+        <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+        <div className="leading-relaxed">
+          <strong>Kilele Labs is 2 business days past SLA.</strong> An escalation was sent to you and Sara T. (program manager) on 18 Nov.
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
         </div>
       </div>
     </div>

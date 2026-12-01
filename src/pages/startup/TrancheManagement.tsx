@@ -9,12 +9,26 @@ import {
   Lock,
   Search,
   CheckCircle2,
+<<<<<<< HEAD
   FileText
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 export const TrancheManagement: React.FC = () => {
   const navigate = useNavigate();
+=======
+  FileText,
+  Mail,
+  Send
+} from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useApp } from '../../context/AppContext';
+import { Modal } from '../../components/common/Modal';
+
+export const TrancheManagement: React.FC = () => {
+  const navigate = useNavigate();
+  const { sendEmail, addNotification, currentUser } = useApp();
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   const [searchParams] = useSearchParams();
   const viewMode = searchParams.get('view') || 'allocation'; // 'allocation' | 'readiness' | 'sign' | 'changes'
 
@@ -23,9 +37,29 @@ export const TrancheManagement: React.FC = () => {
   const [selectedLines, setSelectedLines] = useState<string[]>(['JE-0270']);
   const [categoryFilter, setCategoryFilter] = useState('All categories');
   const [evidenceFilter, setEvidenceFilter] = useState('Any');
+<<<<<<< HEAD
 
   // Exact Line Items from D-01 screenshot:
   const lineItems = [
+=======
+  const [recheckMsg, setRecheckMsg] = useState<string | null>(null);
+  const [isAskJoelOpen, setIsAskJoelOpen] = useState(false);
+  const [joelMessage, setJoelMessage] = useState(
+    'Hi Joel,\n\nMilestone M-3 is missing the required "Pilot summary report" deliverable, which is blocking our Tranche 2 readiness check. Could you please upload it in Milestones today?\n\nThanks!'
+  );
+  const [isReplyModalOpen, setIsReplyModalOpen] = useState(false);
+  const [replyText, setReplyText] = useState('Adjusted claim to $4,100.00 to match the supplier invoice total.');
+  const [isSendBackOpen, setIsSendBackOpen] = useState(false);
+  const [sendBackNote, setSendBackNote] = useState('');
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  const showNotice = (msg: string) => {
+    setActionNotice(msg);
+    setTimeout(() => setActionNotice(null), 4000);
+  };
+
+  const [lineItems, setLineItems] = useState([
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     {
       entry: 'JE-0233',
       description: 'Field sensor kits ×12',
@@ -92,7 +126,7 @@ export const TrancheManagement: React.FC = () => {
       checkStatus: 'No evidence',
       checkType: 'danger'
     }
-  ];
+  ]);
 
   // Sign & submit form state for D-03
   const [attestationChecked, setAttestationChecked] = useState(true);
@@ -137,17 +171,53 @@ export const TrancheManagement: React.FC = () => {
 
           <button 
             disabled={!resolvedLines['JE-0318']}
+<<<<<<< HEAD
             onClick={() => navigate('/startup/tranches')}
+=======
+            onClick={() => {
+              sendEmail({
+                to: 'david.o@riverbend-trust.org',
+                toName: 'David O.',
+                from: currentUser.email,
+                subject: 'Resubmitted: Tranche 2 (SUB-T2-01) — all 3 rejected lines resolved',
+                body: `All 3 flagged lines in SUB-T2-01 have been resolved and resubmitted for review.`,
+                category: 'SUBMISSION',
+                actionLink: '/institution/reviews',
+                actionLabel: 'Review Changes',
+              });
+              addNotification({
+                title: 'Tranche 2 Resubmitted',
+                message: 'SUB-T2-01 resubmitted to Riverbend Innovation Trust.',
+                type: 'COMMENT',
+                actionUrl: '/startup/tranches',
+              });
+              showNotice('Resubmitted SUB-T2-01 to Riverbend Innovation Trust.');
+            }}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
             className={`px-4 py-2 text-xs font-medium rounded-lg shadow-ledger transition ${
               resolvedLines['JE-0318']
                 ? 'bg-[#0E6466] hover:bg-[#0B4F51] text-white'
                 : 'bg-[#EAE6DD] text-[#5A6275] cursor-not-allowed'
             }`}
           >
+<<<<<<< HEAD
             Resubmit (2 of 3 resolved)
           </button>
         </div>
 
+=======
+            Resubmit ({Object.values(resolvedLines).filter(Boolean).length} of 3 resolved)
+          </button>
+        </div>
+
+        {actionNotice && (
+          <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{actionNotice}</span>
+          </div>
+        )}
+
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
         {/* 4 Summary Cards matching D-04 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-[#DDD8CC] rounded-xl p-5 shadow-ledger">
@@ -251,6 +321,7 @@ export const TrancheManagement: React.FC = () => {
                   The invoice total is $4,100.00 but $4,120.00 was claimed.
                 </td>
                 <td className="py-3.5 px-4">
+<<<<<<< HEAD
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setResolvedLines({ ...resolvedLines, 'JE-0318': true })}
@@ -262,6 +333,33 @@ export const TrancheManagement: React.FC = () => {
                       Reply
                     </button>
                   </div>
+=======
+                  {resolvedLines['JE-0318'] ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E8F3F1] border border-[#0E6466]/20 text-[#0E6466] text-[11px] font-medium">
+                      <Check className="w-3 h-3 text-[#0E6466]" /> Adjusted to 4,100.00
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResolvedLines({ ...resolvedLines, 'JE-0318': true });
+                          showNotice('Adjusted JE-0318 claim to $4,100.00.');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#0E6466] hover:bg-[#0B4F51] text-white text-xs font-medium shadow-ledger transition"
+                      >
+                        Adjust to 4,100.00
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsReplyModalOpen(true)}
+                        className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition"
+                      >
+                        Reply
+                      </button>
+                    </div>
+                  )}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
                 </td>
               </tr>
             </tbody>
@@ -310,6 +408,63 @@ export const TrancheManagement: React.FC = () => {
             </div>
           </div>
         </div>
+<<<<<<< HEAD
+=======
+
+        <Modal
+          isOpen={isReplyModalOpen}
+          onClose={() => setIsReplyModalOpen(false)}
+          title="Reply to Reviewer (David O.)"
+          description="Sends your response on JE-0318 to david.o@riverbend-trust.org."
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendEmail({
+                to: 'david.o@riverbend-trust.org',
+                toName: 'David O.',
+                from: currentUser.email,
+                subject: 'Re: JE-0318 Soil probes batch #4 · SUB-T2-01',
+                body: replyText.trim(),
+                category: 'QUESTION',
+                actionLink: '/institution/reviews',
+                actionLabel: 'Inspect Reply',
+              });
+              setResolvedLines((prev) => ({ ...prev, 'JE-0318': true }));
+              setIsReplyModalOpen(false);
+              showNotice('Reply emailed to David O. and JE-0318 marked resolved.');
+            }}
+            className="space-y-4 text-xs"
+          >
+            <div>
+              <label className="block font-medium text-[#16213A] mb-1">Response Note *</label>
+              <textarea
+                rows={4}
+                required
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                className="w-full px-3 py-2 border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsReplyModalOpen(false)}
+                className="px-3.5 py-1.5 border border-[#DDD8CC] rounded-md text-[#5A6275] hover:bg-[#F1EEE7]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 bg-[#0E6466] text-white rounded-md hover:bg-[#0B4F51] inline-flex items-center gap-1.5"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Send Reply</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       </div>
     );
   }
@@ -489,7 +644,15 @@ export const TrancheManagement: React.FC = () => {
                   </div>
 
                   <div className="text-center pt-1">
+<<<<<<< HEAD
                     <button type="button" className="text-xs text-[#5A6275] hover:text-[#16213A] hover:underline">
+=======
+                    <button
+                      type="button"
+                      onClick={() => setIsSendBackOpen(true)}
+                      className="text-xs text-[#5A6275] hover:text-[#16213A] hover:underline"
+                    >
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
                       Send back to Amani with a note
                     </button>
                   </div>
@@ -507,6 +670,7 @@ export const TrancheManagement: React.FC = () => {
               )}
             </div>
 
+<<<<<<< HEAD
             {/* After Submit (Success State) Card matching D-03 bottom right */}
             <div className="bg-[#EFF6FF] border border-[#3B82F6]/20 rounded-xl p-5 space-y-2 text-xs">
               <div className="text-[11px] font-semibold text-[#1D4ED8] uppercase tracking-wider">
@@ -523,6 +687,84 @@ export const TrancheManagement: React.FC = () => {
             </div>
           </div>
         </div>
+=======
+            {actionNotice && (
+              <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs">
+                {actionNotice}
+              </div>
+            )}
+
+            {isSubmitted && (
+              <div className="bg-[#EFF6FF] border border-[#3B82F6]/20 rounded-xl p-5 space-y-2 text-xs">
+                <div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[#3B82F6]/30 text-[#1D4ED8] text-[11px] font-medium">
+                    <Clock className="w-3 h-3 text-[#3B82F6]" /> Submitted · in review
+                  </span>
+                </div>
+                <p className="text-[#5A6275] text-[11px] leading-relaxed pt-1">
+                  Submission SUB-T2-01 sent to Riverbend Innovation Trust. Review SLA: 10 business days, so expect a decision by 8 Dec 2026.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <Modal
+          isOpen={isSendBackOpen}
+          onClose={() => setIsSendBackOpen(false)}
+          title="Send package back to Amani N."
+          description="Emails amani@tembo-agritech.example with requested edits before Founder signature."
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!sendBackNote.trim()) return;
+              sendEmail({
+                to: 'amani@tembo-agritech.example',
+                toName: 'Amani Ndegwa',
+                from: currentUser.email,
+                subject: 'Tranche 2 package returned for revisions',
+                body: sendBackNote.trim(),
+                category: 'REMINDER',
+                actionLink: '/startup/tranches',
+                actionLabel: 'Open Tranche Workspace',
+              });
+              setIsSendBackOpen(false);
+              setSendBackNote('');
+              showNotice('Note emailed to Amani Ndegwa (amani@tembo-agritech.example).');
+            }}
+            className="space-y-4 text-xs"
+          >
+            <div>
+              <label className="block font-medium text-[#16213A] mb-1">Revision Note *</label>
+              <textarea
+                rows={4}
+                required
+                value={sendBackNote}
+                onChange={(e) => setSendBackNote(e.target.value)}
+                placeholder="Describe what needs to be adjusted before signing..."
+                className="w-full px-3 py-2 border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsSendBackOpen(false)}
+                className="px-3.5 py-1.5 border border-[#DDD8CC] rounded-md text-[#5A6275] hover:bg-[#F1EEE7]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 bg-[#0E6466] text-white rounded-md hover:bg-[#0B4F51] inline-flex items-center gap-1.5"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Send Note to Amani</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       </div>
     );
   }
@@ -545,13 +787,29 @@ export const TrancheManagement: React.FC = () => {
           </div>
 
           <button 
+<<<<<<< HEAD
             onClick={() => alert('Re-running all compliance checks against ledger...')}
+=======
+            onClick={() => {
+              setRecheckMsg('Compliance checks re-run against ledger · 3 blocking issues remain.');
+              setTimeout(() => setRecheckMsg(null), 4000);
+            }}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
             className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition"
           >
             Run again
           </button>
         </div>
 
+<<<<<<< HEAD
+=======
+        {recheckMsg && (
+          <div className="p-3 rounded-lg bg-[#E5EEF9] border border-[#CADDF4] text-[#1E4E8C] text-xs font-medium">
+            {recheckMsg}
+          </div>
+        )}
+
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
         {/* 3 issues are blocking submission Banner matching D-02 */}
         <div className="p-4 bg-[#FDF2F2] border border-[#C0392B]/20 rounded-xl flex items-start gap-3 text-xs text-[#C0392B]">
           <span className="font-bold text-base leading-none mt-0.5">⊗</span>
@@ -644,10 +902,19 @@ export const TrancheManagement: React.FC = () => {
                 </h3>
               </div>
               <button 
+<<<<<<< HEAD
                 onClick={() => navigate('/startup/milestones')}
                 className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition self-start sm:self-auto"
               >
                 Ask Joel K.
+=======
+                type="button"
+                onClick={() => setIsAskJoelOpen(true)}
+                className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition self-start sm:self-auto inline-flex items-center gap-1.5"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#0E6466]" />
+                <span>Ask Joel K.</span>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
               </button>
             </div>
             <p className="text-xs text-[#5A6275]">
@@ -705,6 +972,87 @@ export const TrancheManagement: React.FC = () => {
             Send to Founder for signature
           </button>
         </div>
+<<<<<<< HEAD
+=======
+
+        <Modal
+          isOpen={isAskJoelOpen}
+          onClose={() => setIsAskJoelOpen(false)}
+          title="Ask Joel Kamau (Operations Lead)"
+          description="Sends a deliverable request email to joel.k@tembo-agritech.example."
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendEmail({
+                to: 'joel.k@tembo-agritech.example',
+                toName: 'Joel Kamau',
+                from: currentUser.email,
+                subject: 'Action needed: Upload Pilot summary report for Milestone M-3',
+                body: joelMessage.trim(),
+                category: 'REMINDER',
+                actionLink: '/startup/milestones',
+                actionLabel: 'Open Milestones',
+              });
+              addNotification({
+                title: 'Deliverable Request Sent',
+                message: 'Emailed Joel K. (joel.k@tembo-agritech.example) regarding M-3 Pilot summary report.',
+                type: 'MILESTONE_ALERT',
+                actionUrl: '/startup/notifications?tab=emails',
+              });
+              setIsAskJoelOpen(false);
+              setRecheckMsg('Reminder email sent to Joel Kamau (joel.k@tembo-agritech.example).');
+              setTimeout(() => setRecheckMsg(null), 4000);
+            }}
+            className="space-y-4 text-xs"
+          >
+            <div>
+              <label className="block font-medium text-[#16213A] mb-1">Recipient</label>
+              <input
+                type="text"
+                readOnly
+                value="Joel Kamau <joel.k@tembo-agritech.example>"
+                className="w-full px-3 py-2 border border-[#DDD8CC] rounded-md bg-[#FAF9F5] text-[#5A6275] font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-medium text-[#16213A] mb-1">Message</label>
+              <textarea
+                rows={4}
+                required
+                value={joelMessage}
+                onChange={(e) => setJoelMessage(e.target.value)}
+                className="w-full px-3 py-2 border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate('/startup/milestones')}
+                className="text-xs text-[#0E6466] hover:underline font-medium"
+              >
+                Go to Milestones page
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAskJoelOpen(false)}
+                  className="px-3.5 py-1.5 border border-[#DDD8CC] rounded-md text-[#5A6275] hover:bg-[#F1EEE7]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-3.5 py-1.5 bg-[#0E6466] text-white rounded-md hover:bg-[#0B4F51] inline-flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Send Email to Joel</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </Modal>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       </div>
     );
   }
@@ -734,7 +1082,15 @@ export const TrancheManagement: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+<<<<<<< HEAD
           <button className="px-3.5 py-2 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition">
+=======
+          <button
+            type="button"
+            onClick={() => navigate('/startup/journal')}
+            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition"
+          >
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
             Tag ledger entries
           </button>
           <Link
@@ -746,6 +1102,16 @@ export const TrancheManagement: React.FC = () => {
         </div>
       </div>
 
+<<<<<<< HEAD
+=======
+      {actionNotice && (
+        <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{actionNotice}</span>
+        </div>
+      )}
+
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       {/* 3 Category Cap Cards matching D-01 */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Card 1: R&D Personnel */}
@@ -964,6 +1330,7 @@ export const TrancheManagement: React.FC = () => {
         {/* Selection Action Bar matching D-01 bottom */}
         <div className="px-5 py-3 bg-[#FAF8F5] border-t border-[#DDD8CC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <span className="text-[#5A6275]">
+<<<<<<< HEAD
             1 selected · showing 6 of 24
           </span>
 
@@ -972,12 +1339,45 @@ export const TrancheManagement: React.FC = () => {
               Move to another tranche
             </button>
             <button 
+=======
+            {selectedLines.length} selected · showing {lineItems.length} items
+          </span>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={selectedLines.length === 0}
+              onClick={() => {
+                setLineItems((prev) => prev.filter((item) => !selectedLines.includes(item.entry)));
+                showNotice(`Moved ${selectedLines.join(', ')} to Tranche 3.`);
+                setSelectedLines([]);
+              }}
+              className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] disabled:opacity-50 transition"
+            >
+              Move to another tranche
+            </button>
+            <button 
+              type="button"
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
               onClick={() => navigate('/startup/evidence?view=upload')}
               className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] transition"
             >
               Attach evidence
             </button>
+<<<<<<< HEAD
             <button className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] bg-white text-[#5A6275] hover:text-[#C0392B] transition">
+=======
+            <button
+              type="button"
+              disabled={selectedLines.length === 0}
+              onClick={() => {
+                setLineItems((prev) => prev.filter((item) => !selectedLines.includes(item.entry)));
+                showNotice(`Untagged ${selectedLines.join(', ')} from Tranche 2.`);
+                setSelectedLines([]);
+              }}
+              className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] bg-white text-[#5A6275] hover:text-[#C0392B] disabled:opacity-50 transition"
+            >
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
               Untag
             </button>
           </div>

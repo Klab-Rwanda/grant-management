@@ -27,7 +27,10 @@ import { TeamRolesPage } from './pages/startup/TeamRolesPage';
 import { BankImportPage } from './pages/startup/BankImportPage';
 import { IntegrationsPage } from './pages/startup/IntegrationsPage';
 import { GrantOfferAcceptancePage } from './pages/startup/GrantOfferAcceptancePage';
+<<<<<<< HEAD
 import { AccountingLedger } from './pages/startup/AccountingLedger';
+=======
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 import { InstitutionDashboard } from './pages/institution/InstitutionDashboard';
 import { GrantPrograms, ProgramDetail, StartupPortfolio } from './pages/institution/ProgramsAndPortfolio';
 import { FinancialReviewCenter, ApprovalManagement } from './pages/institution/ReviewAndApproval';
@@ -90,6 +93,11 @@ export const App: React.FC = () => {
             <Route path="approvals" element={<ApprovalManagement />} />
             <Route path="reconciliation" element={<DisbursementReconciliation />} />
             <Route path="sla-rules" element={<SLARulesPage />} />
+<<<<<<< HEAD
+=======
+            <Route path="team" element={<TeamRolesPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
             <Route path="reports" element={<FinancialReports />} />
           </Route>
 

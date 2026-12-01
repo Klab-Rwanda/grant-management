@@ -39,11 +39,13 @@ interface NavGroup {
 }
 
 export const Sidebar: React.FC = () => {
-  const { currentUser, switchRole } = useApp();
+  const { currentUser, switchRole, notifications } = useApp();
   const navigate = useNavigate();
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
 
   const isAdmin = currentUser.role === 'PLATFORM_ADMIN';
+  const unreadNotifications = notifications.filter((n) => !n.read).length;
+  const notifBadge = unreadNotifications > 0 ? String(unreadNotifications) : undefined;
 
   // Navigation matching DS-1 & mockups (A-01, A-02, A-03, A-04, B-01, X-01)
   const startupNav: NavGroup[] = [
@@ -69,7 +71,7 @@ export const Sidebar: React.FC = () => {
       { label: 'Evidence vault', path: '/startup/evidence', icon: ShieldCheck }
     ]},
     { section: 'WORKSPACE', items: [
-      { label: 'Notifications', path: '/startup/notifications', badge: '4', icon: Bell },
+      { label: 'Notifications & emails', path: '/startup/notifications', badge: notifBadge, icon: Bell },
       { label: 'Audit log', path: '/startup/reports', icon: Activity },
       { label: 'Team & roles', path: '/startup/team', icon: Users },
       { label: 'Integrations', path: '/startup/integrations', icon: Sliders }
@@ -87,9 +89,15 @@ export const Sidebar: React.FC = () => {
     ]},
     { section: 'SETTINGS', items: [
       { label: 'SLA rules', path: '/institution/sla-rules', icon: Sliders },
+<<<<<<< HEAD
       { label: 'Team & roles', path: '/startup/team', icon: Users },
       { label: 'Audit log', path: '/institution/reports', icon: Activity },
       { label: 'Notifications', path: '/startup/notifications', badge: '5', icon: Bell },
+=======
+      { label: 'Team & roles', path: '/institution/team', icon: Users },
+      { label: 'Audit log', path: '/institution/reports', icon: Activity },
+      { label: 'Notifications & emails', path: '/institution/notifications', badge: notifBadge, icon: Bell },
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     ]}
   ];
 

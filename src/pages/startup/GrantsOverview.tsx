@@ -170,6 +170,7 @@ export const GrantsOverview: React.FC = () => {
           Both tranches were disbursed and reconciled. The submission history and audit trail stay available read-only.
         </p>
       </div>
+<<<<<<< HEAD
 
       {/* Empty State Banner (matching bottom of B-05) */}
       <div className="bg-white border border-[#DDD8CC] rounded-xl p-8 shadow-ledger text-center space-y-2">
@@ -183,6 +184,8 @@ export const GrantsOverview: React.FC = () => {
           When an institution offers your startup a grant, it shows up here and you'll get an email. Your books work the same with or without grants.
         </p>
       </div>
+=======
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     </div>
   );
 };

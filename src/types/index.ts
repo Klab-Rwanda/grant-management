@@ -177,3 +177,92 @@ export interface NotificationItem {
   read: boolean;
   actionUrl?: string;
 }
+
+export type StaffWorkspace = 'STARTUP' | 'INSTITUTION';
+
+export type StaffRole =
+  | 'FOUNDER'
+  | 'FINANCE_LEAD'
+  | 'OPERATIONS'
+  | 'AUDITOR'
+  | 'PROGRAM_MANAGER'
+  | 'REVIEWER'
+  | 'COMMITTEE_CHAIR';
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
+  role: StaffRole;
+  roleLabel: string;
+  workspace: StaffWorkspace;
+  status: 'ACTIVE' | 'INVITED' | 'SUSPENDED';
+  joined: string;
+  permissions: string;
+  inviteCode?: string;
+  lastEmailedAt?: string;
+}
+
+export type EmailCategory =
+  | 'INVITATION'
+  | 'PASSWORD_RESET'
+  | 'SLA_ALERT'
+  | 'REMINDER'
+  | 'QUESTION'
+  | 'SUBMISSION'
+  | 'DISBURSEMENT'
+  | 'SYSTEM';
+
+export interface EmailMessage {
+  id: string;
+  to: string;
+  toName?: string;
+  from: string;
+  subject: string;
+  body: string;
+  category: EmailCategory;
+  sentAt: string;
+  status: 'DELIVERED' | 'QUEUED';
+  deliveryMode?: 'GMAIL_SMTP' | 'OUTBOX_ONLY' | 'FAILED';
+  deliveryDetail?: string;
+  deliveredTo?: string;
+  actionLink?: string;
+  actionLabel?: string;
+}
+
+export interface EmailServerStatus {
+  serverUp: boolean;
+  configured: boolean;
+  gmailUser: string | null;
+  catchAllTo: string | null;
+  envFileExists?: boolean;
+}
+
+export interface EmailPreferences {
+  trancheUpdates: boolean;
+  slaEscalations: boolean;
+  evidenceReminders: boolean;
+  milestoneDeadlines: boolean;
+  inviteNotifications: boolean;
+  weeklyDigest: boolean;
+}
+
+export interface StageSLARule {
+  timer: string;
+  target: number;
+  remindAt: number;
+  escalateTo: string;
+}
+
+export interface SLARulesConfig {
+  stages: StageSLARule[];
+  changesReplyDays: number;
+  milestoneReminderDays: number;
+  offerResponseDays: number;
+  channels: {
+    email: boolean;
+    inApp: boolean;
+    sms: boolean;
+    whatsApp: boolean;
+  };
+}

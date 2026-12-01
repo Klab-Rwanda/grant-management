@@ -29,6 +29,45 @@ export const DisbursementReconciliation: React.FC = () => {
     size: '84 KB'
   });
   const [isReconciled, setIsReconciled] = useState(false);
+<<<<<<< HEAD
+
+  const authorisedAmount = 45570.0;
+  const currentNetNum = parseFloat(netAmount.replace(/,/g, '')) || 0;
+  const variance = authorisedAmount - currentNetNum;
+
+  const handleConfirm = () => {
+    // Execute reconciliation
+    const targetTranche = tranches.find(t => t.trancheNumber === 2) || tranches[0];
+    if (targetTranche) {
+      reconcileDisbursement(
+        targetTranche.id,
+        wireRef,
+        dateExecuted,
+        currentNetNum,
+        parseFloat(fxRate) || 1,
+        'swift-mt103-FT26346QW7R1.pdf'
+      );
+      const nextT = tranches.find(t => t.trancheNumber === targetTranche.trancheNumber + 1);
+      if (nextT && nextT.status === 'DRAFT') {
+        updateTrancheStatus(nextT.id, 'ACTIVE', 'Unlocked after tranche 2 was reconciled.');
+      }
+=======
+  const [draftSaved, setDraftSaved] = useState(false);
+
+  const handleCurrencyChange = (nextCurr: string) => {
+    setCurrencySent(nextCurr);
+    if (nextCurr === 'FRW') {
+      setFxRate('1420.000000');
+      setNetAmount('64,673,900');
+      setExplanation('Intermediary bank fee deducted (converted to FRW)');
+    } else {
+      setFxRate('1.000000');
+      setNetAmount('45,545.00');
+      setExplanation('Intermediary bank fee deducted');
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
+    }
+    setIsReconciled(true);
+  };
 
   const authorisedAmount = 45570.0;
   const currentNetNum = parseFloat(netAmount.replace(/,/g, '')) || 0;
@@ -174,10 +213,18 @@ export const DisbursementReconciliation: React.FC = () => {
               <div className="relative">
                 <select
                   value={currencySent}
+<<<<<<< HEAD
                   onChange={(e) => setCurrencySent(e.target.value)}
                   className="w-full appearance-none px-3 py-2 bg-white border border-[#DDD8CC] rounded-lg text-xs text-[#16213A] focus:outline-none focus:border-[#0E6466] pr-8"
                 >
                   <option value="USD">USD</option>
+=======
+                  onChange={(e) => handleCurrencyChange(e.target.value)}
+                  className="w-full appearance-none px-3 py-2 bg-white border border-[#DDD8CC] rounded-lg text-xs text-[#16213A] focus:outline-none focus:border-[#0E6466] pr-8"
+                >
+                  <option value="USD">USD</option>
+                  <option value="FRW">FRW</option>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
                   <option value="EUR">EUR</option>
                   <option value="GBP">GBP</option>
                   <option value="KES">KES</option>
@@ -206,7 +253,11 @@ export const DisbursementReconciliation: React.FC = () => {
 
             <div>
               <label className="block text-xs font-medium text-[#16213A] mb-1">
+<<<<<<< HEAD
                 Net amount disbursed (USD) <span className="text-[#C53030]">*</span>
+=======
+                Net amount disbursed ({currencySent}) <span className="text-[#C53030]">*</span>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
               </label>
               <input
                 type="text"
@@ -283,12 +334,30 @@ export const DisbursementReconciliation: React.FC = () => {
 
           {/* Buttons: Save draft & Confirm reconciliation */}
           <div className="pt-4 flex items-center justify-between border-t border-[#DDD8CC]">
+<<<<<<< HEAD
             <button
               type="button"
               className="px-4 py-2 border border-[#DDD8CC] rounded-lg text-xs font-semibold text-[#16213A] hover:bg-[#FAF9F5] transition"
             >
               Save draft
             </button>
+=======
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftSaved(true);
+                  setTimeout(() => setDraftSaved(false), 3000);
+                }}
+                className="px-4 py-2 border border-[#DDD8CC] rounded-lg text-xs font-semibold text-[#16213A] hover:bg-[#FAF9F5] transition"
+              >
+                Save draft
+              </button>
+              {draftSaved && (
+                <span className="text-xs text-[#0E6466] font-medium">Draft saved</span>
+              )}
+            </div>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
             <button
               type="button"
               onClick={handleConfirm}

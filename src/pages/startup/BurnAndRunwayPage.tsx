@@ -6,6 +6,7 @@ import {
   XAxis, 
   YAxis, 
   ResponsiveContainer, 
+<<<<<<< HEAD
   Cell,
   LabelList
 } from 'recharts';
@@ -31,6 +32,34 @@ export const BurnAndRunwayPage: React.FC = () => {
   const renderCustomBarLabel = (props: any) => {
     const { x, y, width, value } = props;
     if (value === undefined || value === null) return null;
+=======
+  Cell
+} from 'recharts';
+import { useApp } from '../../context/AppContext';
+
+export const BurnAndRunwayPage: React.FC = () => {
+  const { currency, formatMoney, fxRateUSDToFRW } = useApp();
+  const [burnAverage, setBurnAverage] = useState<'3-month average' | '6-month average' | '12-month average'>('3-month average');
+  const [alertThreshold, setAlertThreshold] = useState('6 months');
+
+  const multiplier = currency === 'FRW' ? fxRateUSDToFRW : 1;
+
+  const monthlyBurnData = [
+    { month: 'May', value: 11020 * multiplier, isRecentAvg: false },
+    { month: 'Jun', value: 10640 * multiplier, isRecentAvg: false },
+    { month: 'Jul', value: 9950 * multiplier, isRecentAvg: false },
+    { month: 'Aug', value: 10420 * multiplier, isRecentAvg: true },
+    { month: 'Sep', value: 9860 * multiplier, isRecentAvg: true },
+    { month: 'Oct', value: 9140 * multiplier, isRecentAvg: true },
+  ];
+
+  const renderCustomBarLabel = (props: any) => {
+    const { x, y, width, value } = props;
+    if (value === undefined || value === null) return null;
+    const labelStr = currency === 'FRW' 
+      ? `${(Number(value) / 1000000).toFixed(1)}M` 
+      : Number(value).toLocaleString();
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     return (
       <text 
         x={x + width / 2} 
@@ -39,7 +68,11 @@ export const BurnAndRunwayPage: React.FC = () => {
         textAnchor="middle" 
         className="font-mono text-[11px]"
       >
+<<<<<<< HEAD
         {Number(value).toLocaleString()}
+=======
+        {labelStr}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       </text>
     );
   };
@@ -53,7 +86,11 @@ export const BurnAndRunwayPage: React.FC = () => {
             Burn & runway
           </h1>
           <p className="text-xs text-[#5A6275] mt-1 font-sans">
+<<<<<<< HEAD
             Cash basis · Last 6 closed months · USD
+=======
+            Cash basis · Last 6 closed months · {currency}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           </p>
         </div>
 
@@ -83,7 +120,11 @@ export const BurnAndRunwayPage: React.FC = () => {
             Cash on hand (31 Oct)
           </div>
           <div className="text-2xl font-mono font-medium text-[#16213A]">
+<<<<<<< HEAD
             89,600.55
+=======
+            {formatMoney(89600.55)}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           </div>
           <div className="text-xs text-[#5A6275] mt-1">
             Bank + mobile money
@@ -96,7 +137,11 @@ export const BurnAndRunwayPage: React.FC = () => {
             Gross burn (Oct)
           </div>
           <div className="text-2xl font-mono font-medium text-[#16213A]">
+<<<<<<< HEAD
             12,090.00
+=======
+            {formatMoney(12090)}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           </div>
           <div className="text-xs text-[#5A6275] mt-1">
             Cash out
@@ -106,10 +151,17 @@ export const BurnAndRunwayPage: React.FC = () => {
         {/* Card 3: Net burn */}
         <div className="bg-white border border-[#DDD8CC] rounded-xl p-5 shadow-ledger">
           <div className="text-xs text-[#5A6275] font-normal mb-2">
+<<<<<<< HEAD
             Net burn (3-mo avg)
           </div>
           <div className="text-2xl font-mono font-medium text-[#16213A]">
             9,806.67
+=======
+            Net burn ({burnAverage === '3-month average' ? '3-mo avg' : burnAverage === '6-month average' ? '6-mo avg' : '12-mo avg'})
+          </div>
+          <div className="text-2xl font-mono font-medium text-[#16213A]">
+            {formatMoney(9806.67)}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           </div>
           <div className="text-xs text-[#5A6275] mt-1">
             Cash out minus cash in
@@ -125,7 +177,11 @@ export const BurnAndRunwayPage: React.FC = () => {
             9.1 months
           </div>
           <div className="text-xs text-[#5A6275] mt-1 font-mono">
+<<<<<<< HEAD
             89,600.55 ÷ 9,806.67
+=======
+            {formatMoney(89600.55)} ÷ {formatMoney(9806.67)}
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           </div>
         </div>
       </div>
@@ -157,7 +213,11 @@ export const BurnAndRunwayPage: React.FC = () => {
                   tick={{ fill: '#5A6275', fontSize: 12, fontFamily: 'Inter, sans-serif' }} 
                   dy={10}
                 />
+<<<<<<< HEAD
                 <YAxis hide={true} domain={[0, 13000]} />
+=======
+                <YAxis hide={true} domain={[0, 13000 * multiplier]} />
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
                 <Bar 
                   dataKey="value" 
                   radius={[3, 3, 0, 0]}
@@ -210,7 +270,11 @@ export const BurnAndRunwayPage: React.FC = () => {
                 <div className="grid grid-cols-2 px-3.5 py-2.5 items-center">
                   <div className="text-[#16213A]">
                     + Tranche 2 <br />
+<<<<<<< HEAD
                     <span className="text-[#5A6275] font-mono text-[11px]">($50,000)</span>
+=======
+                    <span className="text-[#5A6275] font-mono text-[11px]">({formatMoney(50000, { decimals: 0 })})</span>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
                   </div>
                   <div className="text-right font-mono text-[#16213A]">14.2 mo</div>
                 </div>
@@ -218,7 +282,11 @@ export const BurnAndRunwayPage: React.FC = () => {
                 <div className="grid grid-cols-2 px-3.5 py-2.5 items-center">
                   <div className="text-[#16213A]">
                     + Tranches 2 and 3 <br />
+<<<<<<< HEAD
                     <span className="text-[#5A6275] font-mono text-[11px]">($80,000)</span>
+=======
+                    <span className="text-[#5A6275] font-mono text-[11px]">({formatMoney(80000, { decimals: 0 })})</span>
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
                   </div>
                   <div className="text-right font-mono text-[#16213A]">17.3 mo</div>
                 </div>
@@ -257,6 +325,7 @@ export const BurnAndRunwayPage: React.FC = () => {
               Alerts go to the Founder and Finance Lead by email and in-app.
             </p>
           </div>
+<<<<<<< HEAD
 
           {/* Card 3: Empty state note */}
           <div className="bg-white border border-[#DDD8CC] rounded-xl p-4 shadow-ledger text-center">
@@ -267,6 +336,8 @@ export const BurnAndRunwayPage: React.FC = () => {
               Burn needs at least one closed month of cash transactions. Close October to see your first figure.
             </p>
           </div>
+=======
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
         </div>
       </div>
     </div>

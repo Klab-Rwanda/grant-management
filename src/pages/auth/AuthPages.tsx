@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
+<<<<<<< HEAD
 import { useNavigate, Link } from 'react-router-dom';
+=======
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 import {
   ArrowRight,
   Building2,
@@ -7,6 +11,10 @@ import {
   Eye,
   EyeOff,
   Landmark,
+<<<<<<< HEAD
+=======
+  Mail,
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   ShieldCheck,
   Sparkles,
   Wallet,
@@ -85,16 +93,13 @@ export const LoginPage: React.FC = () => {
             <h2 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
               Sign in
             </h2>
-            <span className="px-2.5 py-1 rounded-pill bg-[#FBF0D9] text-[#7A4A00] border border-[#F4DCAC] text-[11px] font-mono font-bold tracking-wider">
-              SAMPLE DATA
-            </span>
           </div>
 
-          {/* Quick 1-Click Persona Bar */}
+          {/* Quick Workspace Bar */}
           <div className="p-3 bg-white border border-[#DDD8CC] rounded-lg shadow-ledger space-y-2">
             <span className="text-[10px] uppercase font-bold tracking-wider text-[#5A6275] block flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-[#7A4A00]" />
-              Quick Sample Personas:
+              <Sparkles className="w-3 h-3 text-[#0E6466]" />
+              Workspace Switch:
             </span>
             <div className="grid grid-cols-3 gap-2">
               <button
@@ -102,21 +107,21 @@ export const LoginPage: React.FC = () => {
                 onClick={() => handleQuickPersona('STARTUP_FOUNDER')}
                 className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
               >
-                🌾 Startup (Amani)
+                Startup (Amani)
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickPersona('INSTITUTION_OFFICER')}
                 className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
               >
-                🏛️ Reviewer (David)
+                Reviewer (David)
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickPersona('PLATFORM_ADMIN')}
                 className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
               >
-                ⚙️ Admin (Sara)
+                Admin (Sara)
               </button>
             </div>
           </div>
@@ -204,6 +209,7 @@ export const LoginPage: React.FC = () => {
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
+<<<<<<< HEAD
   const { switchRole } = useApp();
 
   const [role, setRole] = useState<UserRole>('STARTUP_FOUNDER');
@@ -211,6 +217,16 @@ export const RegisterPage: React.FC = () => {
   const [workEmail, setWorkEmail] = useState('');
   const [organization, setOrganization] = useState('');
   const [invitationCode, setInvitationCode] = useState('GRANT-2026-ALPHA');
+=======
+  const [searchParams] = useSearchParams();
+  const { switchRole, acceptTeamInvite, sendEmail } = useApp();
+
+  const [role, setRole] = useState<UserRole>('STARTUP_FOUNDER');
+  const [fullName, setFullName] = useState('');
+  const [workEmail, setWorkEmail] = useState(() => searchParams.get('email') || '');
+  const [organization, setOrganization] = useState('');
+  const [invitationCode, setInvitationCode] = useState(() => searchParams.get('code') || 'GRANT-2026-ALPHA');
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -257,6 +273,21 @@ export const RegisterPage: React.FC = () => {
     }
 
     setError(null);
+<<<<<<< HEAD
+=======
+    const activated = acceptTeamInvite(workEmail.trim()) || acceptTeamInvite(invitationCode.trim());
+    if (!activated) {
+      sendEmail({
+        to: workEmail.trim(),
+        toName: fullName.trim(),
+        subject: `Welcome to Grant Ledger · ${organization.trim()}`,
+        body: `Hello ${fullName.trim()},\n\nYour account for ${organization.trim()} (${invitationCode.trim()}) has been created and activated.`,
+        category: 'SYSTEM',
+        actionLink: '/startup/dashboard',
+        actionLabel: 'Open Workspace',
+      });
+    }
+>>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     switchRole(role);
 
     if (role === 'STARTUP_FOUNDER') navigate('/auth/onboarding');
@@ -494,15 +525,185 @@ export const RegisterPage: React.FC = () => {
 
 export const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
+  const { sendEmail } = useApp();
+
+  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<'REQUEST' | 'SENT' | 'RESET' | 'DONE'>('REQUEST');
+  const [error, setError] = useState<string | null>(null);
+  const [recoveryToken, setRecoveryToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  const handleSendRecovery = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError('Enter a valid corporate email address.');
+      return;
+    }
+    setError(null);
+    const token = `RST-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    setRecoveryToken(token);
+    sendEmail({
+      to: trimmed,
+      from: 'security@grantledger.app',
+      subject: 'Grant Ledger · Password reset instructions',
+      body: `We received a password reset request for ${trimmed}.\n\nRecovery Token: ${token}\nValid for 30 minutes.\n\nIf you did not request this reset, contact your workspace administrator.`,
+      category: 'PASSWORD_RESET',
+      actionLink: '/auth/forgot',
+      actionLabel: 'Reset Password',
+    });
+    setStep('SENT');
+  };
+
+  const handleCompleteReset = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      setError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setError(null);
+    sendEmail({
+      to: email.trim(),
+      from: 'security@grantledger.app',
+      subject: 'Grant Ledger · Your password has been updated',
+      body: `Security notice: The password for ${email.trim()} was changed successfully.`,
+      category: 'PASSWORD_RESET',
+      actionLink: '/auth/login',
+      actionLabel: 'Sign In',
+    });
+    setStep('DONE');
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center p-6 text-xs">
       <div className="w-full max-w-md bg-white border border-[#DDD8CC] rounded-lg p-8 shadow-ledger space-y-4">
-        <h2 className="text-2xl font-serif text-[#16213A]">Reset Password</h2>
-        <p className="text-[#5A6275]">Enter your corporate email to receive a secure recovery token.</p>
-        <input type="email" placeholder="name@company.com" className="w-full p-2 border border-[#DDD8CC] rounded" />
-        <button onClick={() => navigate('/auth/login')} className="w-full py-2 bg-[#0E6466] text-white rounded font-medium">
-          Send Recovery Link
-        </button>
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-serif text-[#16213A]">Reset Password</h2>
+          <Link to="/auth/login" className="text-[#0E6466] hover:underline font-medium">
+            Back to Sign in
+          </Link>
+        </div>
+
+        {error && (
+          <div className="p-3 rounded-md bg-[#FBE6E4] border border-[#F7C6C2] text-[#9B1C1C] flex items-center gap-2">
+            <XCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {step === 'REQUEST' && (
+          <form onSubmit={handleSendRecovery} className="space-y-4">
+            <p className="text-[#5A6275] leading-relaxed">
+              Enter your corporate email address to receive a secure recovery token.
+            </p>
+            <div>
+              <label className="block text-[#16213A] font-medium mb-1">Work email</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@company.com"
+                className="w-full p-2.5 border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 bg-[#0E6466] hover:bg-[#0A4F51] text-white rounded-md font-medium transition flex items-center justify-center gap-1.5"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Send Recovery Link</span>
+            </button>
+          </form>
+        )}
+
+        {step === 'SENT' && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-md bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] space-y-1">
+              <div className="font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Recovery email dispatched</span>
+              </div>
+              <p className="text-[11px]">
+                Sent password reset instructions to <strong className="font-mono">{email}</strong> with token <strong className="font-mono">{recoveryToken}</strong>.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setStep('RESET')}
+              className="w-full py-2.5 bg-[#0E6466] hover:bg-[#0A4F51] text-white rounded-md font-medium transition"
+            >
+              Open Recovery Link & Set New Password
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStep('REQUEST')}
+              className="w-full py-2 border border-[#DDD8CC] rounded-md text-[#5A6275] hover:bg-[#F1EEE7]"
+            >
+              Use a different email
+            </button>
+          </div>
+        )}
+
+        {step === 'RESET' && (
+          <form onSubmit={handleCompleteReset} className="space-y-4">
+            <p className="text-[#5A6275]">
+              Resetting password for <strong className="font-mono text-[#16213A]">{email}</strong> (Token: <span className="font-mono">{recoveryToken}</span>)
+            </p>
+            <div>
+              <label className="block text-[#16213A] font-medium mb-1">New Password</label>
+              <input
+                type="password"
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                className="w-full p-2.5 border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#16213A] font-medium mb-1">Confirm New Password</label>
+              <input
+                type="password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full p-2.5 border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 bg-[#0E6466] hover:bg-[#0A4F51] text-white rounded-md font-medium transition"
+            >
+              Update Password
+            </button>
+          </form>
+        )}
+
+        {step === 'DONE' && (
+          <div className="space-y-4 text-center py-2">
+            <div className="w-10 h-10 rounded-full bg-[#E4F1E8] text-[#1D5E3A] flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <p className="text-[#16213A] font-medium">
+              Password updated for {email}. Confirmation email sent.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/auth/login')}
+              className="w-full py-2.5 bg-[#0E6466] hover:bg-[#0A4F51] text-white rounded-md font-medium transition"
+            >
+              Continue to Sign in
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
