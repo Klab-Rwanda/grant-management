@@ -27,7 +27,6 @@ import { TeamRolesPage } from './pages/startup/TeamRolesPage';
 import { BankImportPage } from './pages/startup/BankImportPage';
 import { IntegrationsPage } from './pages/startup/IntegrationsPage';
 import { GrantOfferAcceptancePage } from './pages/startup/GrantOfferAcceptancePage';
-import { AccountingLedger } from './pages/startup/AccountingLedger';
 import { InstitutionDashboard } from './pages/institution/InstitutionDashboard';
 import { GrantPrograms, ProgramDetail, StartupPortfolio } from './pages/institution/ProgramsAndPortfolio';
 import { FinancialReviewCenter, ApprovalManagement } from './pages/institution/ReviewAndApproval';
@@ -57,7 +56,6 @@ export const App: React.FC = () => {
             <Route path="dashboard" element={<StartupDashboard />} />
             <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
             <Route path="journal" element={<JournalEntriesPage />} />
-            <Route path="accounting-ledger" element={<AccountingLedger />} />
             <Route path="ledger" element={<GeneralLedgerPage />} />
             <Route path="budgets" element={<BudgetManagement />} />
             <Route path="burn-runway" element={<BurnAndRunwayPage />} />
@@ -90,6 +88,8 @@ export const App: React.FC = () => {
             <Route path="approvals" element={<ApprovalManagement />} />
             <Route path="reconciliation" element={<DisbursementReconciliation />} />
             <Route path="sla-rules" element={<SLARulesPage />} />
+            <Route path="team" element={<TeamRolesPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="reports" element={<FinancialReports />} />
           </Route>
 

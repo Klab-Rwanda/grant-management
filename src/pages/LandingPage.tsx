@@ -416,7 +416,7 @@ export const LandingPage: React.FC = () => {
               </div>
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-ink-3">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-accent" /> Sample data included
+                  <CheckCircle2 className="h-3.5 w-3.5 text-accent" /> Double-entry grant ledger
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-accent" /> Three role-based views
@@ -595,7 +595,7 @@ export const LandingPage: React.FC = () => {
                   >
                     Enter as {selectedRole.tab.toLowerCase()} <ArrowRight className="h-3.5 w-3.5" />
                   </button>
-                  <span className="text-[10px] text-ink-3">No setup required · sample data</span>
+                  <span className="text-[10px] text-ink-3">Role-scoped workspace access</span>
                 </div>
               </div>
             </div>

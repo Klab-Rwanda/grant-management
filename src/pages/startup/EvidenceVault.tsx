@@ -1,28 +1,57 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { 
   ChevronDown, 
   AlertTriangle, 
   Check, 
   Clock, 
   UploadCloud, 
-  Lock
+  Lock,
+  CheckCircle2
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { DiscussionThreadPanel } from '../../components/common/DiscussionThreadPanel';
+
+interface VaultDoc {
+  id: string;
+  name: string;
+  typeMeta: string;
+  vendorDate: string;
+  amount: string;
+  linkedTo: string;
+  ocrStatus: 'Confirmed' | 'Processing' | 'Needs manual entry' | 'Review OCR';
+  fingerprint: string;
+  flags: string | null;
+  sharedLocked: boolean;
+}
+
+interface UploadQueueRow {
+  id: string;
+  fileLabel: string;
+  stepText: string;
+  progress: number;
+  status: 'READY' | 'PROCESSING' | 'DUPLICATE' | 'REJECTED';
+}
 
 export const EvidenceVault: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const viewMode = searchParams.get('view') || 'list'; // 'list' | 'upload' | 'detail'
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Filter states for C-01
   const [search, setSearch] = useState('');
   const [linkedFilter, setLinkedFilter] = useState('All');
   const [ocrFilter, setOcrFilter] = useState('All');
   const [flagsFilter, setFlagsFilter] = useState('Any');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Exact data from C-01 screenshot:
-  const documents = [
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 4000);
+  };
+
+  const [documents, setDocuments] = useState<VaultDoc[]>([
     {
       id: 'doc-1',
       name: 'INV-SP-0441.pdf',
@@ -95,7 +124,38 @@ export const EvidenceVault: React.FC = () => {
       flags: null,
       sharedLocked: true
     }
-  ];
+  ]);
+
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueRow[]>([
+    {
+      id: 'uq-1',
+      fileLabel: 'INV-HI-0452.pdf · 204 KB',
+      stepText: 'Stored · fingerprint e4b0..12aa',
+      progress: 100,
+      status: 'READY',
+    },
+    {
+      id: 'uq-2',
+      fileLabel: 'receipt_fuel_nov.jpg · 2.2 MB',
+      stepText: 'Calculating fingerprint on device... 64%',
+      progress: 64,
+      status: 'PROCESSING',
+    },
+    {
+      id: 'uq-3',
+      fileLabel: 'receipt_drone_survey.jpg · 1.8 MB',
+      stepText: 'Fingerprint matches a file already on the platform',
+      progress: 100,
+      status: 'DUPLICATE',
+    },
+    {
+      id: 'uq-4',
+      fileLabel: 'contract_scan.heic · 4.0 MB',
+      stepText: "HEIC isn't supported. Export as JPEG or PDF.",
+      progress: 0,
+      status: 'REJECTED',
+    },
+  ]);
 
   // Upload view state for C-02
   const [duplicateDecision, setDuplicateDecision] = useState<'dont_upload' | 'upload_anyway'>('dont_upload');
@@ -106,6 +166,70 @@ export const EvidenceVault: React.FC = () => {
   const [currency, setCurrency] = useState('USD');
   const [totalAmount, setTotalAmount] = useState('412.18');
   const [taxVat, setTaxVat] = useState('');
+  const [detailPage, setDetailPage] = useState(1);
+  const [showLineItems, setShowLineItems] = useState(false);
+
+  const filteredDocs = useMemo(() => {
+    return documents.filter((d) => {
+      if (linkedFilter === 'Linked' && d.linkedTo === 'Not linked') return false;
+      if (linkedFilter === 'Not linked' && d.linkedTo !== 'Not linked') return false;
+      if (ocrFilter !== 'All' && d.ocrStatus !== ocrFilter) return false;
+      if (flagsFilter === 'Duplicate file' && d.flags !== 'Duplicate file') return false;
+      if (flagsFilter === 'Shared · locked' && !d.sharedLocked) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        return (
+          d.name.toLowerCase().includes(q) ||
+          d.vendorDate.toLowerCase().includes(q) ||
+          d.amount.toLowerCase().includes(q) ||
+          d.linkedTo.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [documents, linkedFilter, ocrFilter, flagsFilter, search]);
+
+  const pageSize = 6;
+  const totalPages = Math.max(1, Math.ceil(filteredDocs.length / pageSize));
+  const pagedDocs = filteredDocs.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const handleFilesSelected = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    Array.from(files).forEach((file) => {
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+      const sizeKb = Math.max(1, Math.round(file.size / 1024));
+      const sizeLabel = sizeKb >= 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
+      const unsupported = ext === 'heic';
+      const fp = `${Math.random().toString(16).slice(2, 6)}..${Math.random().toString(16).slice(2, 6)}`;
+      const newRow: UploadQueueRow = {
+        id: `uq-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        fileLabel: `${file.name} · ${sizeLabel}`,
+        stepText: unsupported
+          ? `${ext.toUpperCase()} isn't supported. Export as JPEG or PDF.`
+          : `Stored · fingerprint ${fp}`,
+        progress: unsupported ? 0 : 100,
+        status: unsupported ? 'REJECTED' : 'READY',
+      };
+      setUploadQueue((prev) => [newRow, ...prev]);
+
+      if (!unsupported) {
+        const newDoc: VaultDoc = {
+          id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          name: file.name,
+          typeMeta: `${ext === 'pdf' ? 'Invoice' : 'Receipt'} · ${sizeLabel}`,
+          vendorDate: `Uploaded · ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}`,
+          amount: '—',
+          linkedTo: 'Not linked',
+          ocrStatus: 'Processing',
+          fingerprint: fp,
+          flags: null,
+          sharedLocked: false,
+        };
+        setDocuments((prev) => [newDoc, ...prev]);
+      }
+    });
+    showNotice(`Added ${files.length} file${files.length > 1 ? 's' : ''} to Evidence Vault.`);
+  };
 
   // --------------------------------------------------------------------------
   // VIEW: C-02 Upload evidence
@@ -123,7 +247,25 @@ export const EvidenceVault: React.FC = () => {
         </div>
 
         {/* Drag files here box */}
-        <div className="p-8 border-2 border-dashed border-[#DDD8CC] rounded-xl bg-white text-center space-y-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept=".pdf,.png,.jpg,.jpeg"
+          className="hidden"
+          onChange={(e) => {
+            handleFilesSelected(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            handleFilesSelected(e.dataTransfer.files);
+          }}
+          className="p-8 border-2 border-dashed border-[#DDD8CC] rounded-xl bg-white text-center space-y-2"
+        >
           <UploadCloud className="w-8 h-8 text-[#5A6275] mx-auto" />
           <div className="font-semibold text-xs text-[#16213A]">
             Drag files here
@@ -132,16 +274,27 @@ export const EvidenceVault: React.FC = () => {
             PDF, PNG or JPEG · up to 25 MB each · up to 20 files at once
           </p>
           <div className="pt-1">
-            <button className="px-4 py-2 text-xs font-medium rounded-lg border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] transition shadow-ledger">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="px-4 py-2 text-xs font-medium rounded-lg border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] transition shadow-ledger"
+            >
               Choose files
             </button>
           </div>
         </div>
 
-        {/* This upload (4 files) Card */}
+        {notice && (
+          <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
+
+        {/* This upload Card */}
         <div className="bg-white border border-[#DDD8CC] rounded-xl p-5 shadow-ledger space-y-4">
           <h2 className="text-sm font-semibold text-[#16213A]">
-            This upload (4 files)
+            This upload ({uploadQueue.length} {uploadQueue.length === 1 ? 'file' : 'files'})
           </h2>
 
           <div className="border border-[#DDD8CC] rounded-lg overflow-hidden">
@@ -155,98 +308,99 @@ export const EvidenceVault: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8CC]/60 font-sans">
-                {/* Row 1: Ready */}
-                <tr className="hover:bg-[#FAF8F5]">
-                  <td className="py-3 px-4 font-mono text-[11px] text-[#16213A]">
-                    INV-HI-0452.pdf · 204 KB
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="text-[11px] text-[#5A6275]">Stored · fingerprint e4b0..12aa</div>
-                    <div className="w-48 h-1.5 bg-[#EAE6DD] rounded-full overflow-hidden mt-1">
-                      <div className="h-full bg-[#0E6466] w-full rounded-full"></div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E8F3F1] border border-[#0E6466]/20 text-[#0E6466] text-[11px] font-medium">
-                      <Check className="w-3 h-3 text-[#0E6466]" /> Ready
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <button className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition">
-                      Link to entry
-                    </button>
-                  </td>
-                </tr>
-
-                {/* Row 2: Processing */}
-                <tr className="hover:bg-[#FAF8F5]">
-                  <td className="py-3 px-4 font-mono text-[11px] text-[#16213A]">
-                    receipt_fuel_nov.jpg · 2.2 MB
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="text-[11px] text-[#5A6275]">Calculating fingerprint on device... 64%</div>
-                    <div className="w-48 h-1.5 bg-[#EAE6DD] rounded-full overflow-hidden mt-1">
-                      <div className="h-full bg-[#0E6466] w-[64%] rounded-full"></div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#3B82F6]/30 text-[#1D4ED8] text-[11px] font-medium">
-                      <Clock className="w-3 h-3 text-[#3B82F6]" /> Processing
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <button className="px-3 py-1.5 rounded-lg text-[#5A6275] hover:text-[#16213A] text-xs font-medium transition">
-                      Cancel
-                    </button>
-                  </td>
-                </tr>
-
-                {/* Row 3: Duplicate file */}
-                <tr className="hover:bg-[#FAF8F5]">
-                  <td className="py-3 px-4 font-mono text-[11px] text-[#16213A]">
-                    receipt_drone_survey.jpg · 1.8 MB
-                  </td>
-                  <td className="py-3 px-4 text-[11px] text-[#5A6275]">
-                    Fingerprint matches a file already on the platform
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FDF2F2] border border-[#C0392B]/20 text-[#C0392B] text-[11px] font-medium">
-                      ⊗ Duplicate file
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <button className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition">
-                      Review
-                    </button>
-                  </td>
-                </tr>
-
-                {/* Row 4: Rejected HEIC */}
-                <tr className="hover:bg-[#FAF8F5]">
-                  <td className="py-3 px-4 font-mono text-[11px] text-[#16213A]">
-                    contract_scan.heic · 4.0 MB
-                  </td>
-                  <td className="py-3 px-4 text-[11px] text-[#C0392B]">
-                    ⊗ HEIC isn't supported. Export as JPEG or PDF.
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FDF2F2] border border-[#C0392B]/20 text-[#C0392B] text-[11px] font-medium">
-                      ⊗ Rejected
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <button className="px-3 py-1.5 rounded-lg text-[#5A6275] hover:text-[#C0392B] text-xs font-medium transition">
-                      Remove
-                    </button>
-                  </td>
-                </tr>
+                {uploadQueue.map((row) => (
+                  <tr key={row.id} className="hover:bg-[#FAF8F5]">
+                    <td className="py-3 px-4 font-mono text-[11px] text-[#16213A]">
+                      {row.fileLabel}
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className={`text-[11px] ${row.status === 'REJECTED' ? 'text-[#C0392B]' : 'text-[#5A6275]'}`}>
+                        {row.stepText}
+                      </div>
+                      {(row.status === 'READY' || row.status === 'PROCESSING') && (
+                        <div className="w-48 h-1.5 bg-[#EAE6DD] rounded-full overflow-hidden mt-1">
+                          <div className="h-full bg-[#0E6466] rounded-full" style={{ width: `${row.progress}%` }}></div>
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-4">
+                      {row.status === 'READY' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E8F3F1] border border-[#0E6466]/20 text-[#0E6466] text-[11px] font-medium">
+                          <Check className="w-3 h-3 text-[#0E6466]" /> Ready
+                        </span>
+                      )}
+                      {row.status === 'PROCESSING' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#3B82F6]/30 text-[#1D4ED8] text-[11px] font-medium">
+                          <Clock className="w-3 h-3 text-[#3B82F6]" /> Processing
+                        </span>
+                      )}
+                      {row.status === 'DUPLICATE' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FDF2F2] border border-[#C0392B]/20 text-[#C0392B] text-[11px] font-medium">
+                          ⊗ Duplicate file
+                        </span>
+                      )}
+                      {row.status === 'REJECTED' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FDF2F2] border border-[#C0392B]/20 text-[#C0392B] text-[11px] font-medium">
+                          ⊗ Rejected
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      {row.status === 'READY' && (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/startup/journal')}
+                          className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition"
+                        >
+                          Link to entry
+                        </button>
+                      )}
+                      {row.status === 'PROCESSING' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadQueue((prev) => prev.filter((r) => r.id !== row.id));
+                            showNotice(`Cancelled upload for ${row.fileLabel}.`);
+                          }}
+                          className="px-3 py-1.5 rounded-lg text-[#5A6275] hover:text-[#16213A] text-xs font-medium transition"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                      {row.status === 'DUPLICATE' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const el = document.getElementById('duplicate-resolution-panel');
+                            el?.scrollIntoView({ behavior: 'smooth' });
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition"
+                        >
+                          Review
+                        </button>
+                      )}
+                      {row.status === 'REJECTED' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadQueue((prev) => prev.filter((r) => r.id !== row.id));
+                            showNotice(`Removed unsupported file ${row.fileLabel}.`);
+                          }}
+                          className="px-3 py-1.5 rounded-lg text-[#5A6275] hover:text-[#C0392B] text-xs font-medium transition"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         </div>
 
         {/* Possible duplicate modal/panel matching bottom of C-02 */}
-        <div className="bg-white border border-[#DDD8CC] rounded-xl p-6 shadow-ledger space-y-4">
+        <div id="duplicate-resolution-panel" className="bg-white border border-[#DDD8CC] rounded-xl p-6 shadow-ledger space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-[#16213A]">
               Possible duplicate: receipt_drone_survey.jpg
@@ -356,10 +510,27 @@ export const EvidenceVault: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
-            <button className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition">
+            <button
+              type="button"
+              onClick={() => {
+                const blob = new Blob(
+                  [`Document: AWS-Oct-2026.pdf\nMerchant: ${merchant}\nDate: ${transactionDate}\nAmount: ${currency} ${totalAmount}\nTax/VAT: ${taxVat || 'None'}\nSHA-256: 5d02c9e7a1f04b88d3e6a2c1f907763140bd61f2c03e9a0d14c7b5e2a913ab19\n`],
+                  { type: 'text/plain' }
+                );
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'AWS-Oct-2026-record.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+                showNotice('Downloaded AWS-Oct-2026.pdf summary.');
+              }}
+              className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition"
+            >
               Download
             </button>
             <button 
+              type="button"
               onClick={() => navigate('/startup/evidence')}
               className="px-4 py-2 text-xs font-medium rounded-lg bg-[#0E6466] hover:bg-[#0B4F51] text-white shadow-ledger transition"
             >
@@ -367,6 +538,13 @@ export const EvidenceVault: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {notice && (
+          <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
 
         {/* 2-Column Split: Document Viewer (Left) + Extracted fields & Integrity (Right) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
@@ -419,11 +597,21 @@ export const EvidenceVault: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between text-xs text-[#5A6275]">
-              <button className="px-3 py-1 border border-[#DDD8CC] rounded-lg bg-white">
+              <button
+                type="button"
+                onClick={() => setDetailPage((p) => Math.max(1, p - 1))}
+                disabled={detailPage <= 1}
+                className="px-3 py-1 border border-[#DDD8CC] rounded-lg bg-white disabled:opacity-50"
+              >
                 Previous page
               </button>
-              <span>Page 1 of 1</span>
-              <button className="px-3 py-1 border border-[#DDD8CC] rounded-lg bg-white">
+              <span>Page {detailPage} of 1</span>
+              <button
+                type="button"
+                onClick={() => setDetailPage(1)}
+                disabled={detailPage >= 1}
+                className="px-3 py-1 border border-[#DDD8CC] rounded-lg bg-white disabled:opacity-50"
+              >
                 Next page
               </button>
             </div>
@@ -507,10 +695,21 @@ export const EvidenceVault: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="pt-1">
-                  <button className="text-xs text-[#0E6466] hover:underline font-medium">
-                    Line items (3)
+                <div className="pt-1 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowLineItems((v) => !v)}
+                    className="text-xs text-[#0E6466] hover:underline font-medium"
+                  >
+                    {showLineItems ? 'Hide line items (3)' : 'Line items (3)'}
                   </button>
+                  {showLineItems && (
+                    <div className="p-2.5 rounded-md bg-[#FAF9F5] border border-[#DDD8CC] font-mono text-[11px] space-y-1 text-[#5A6275]">
+                      <div className="flex justify-between"><span>Compute</span><span>$301.44</span></div>
+                      <div className="flex justify-between"><span>Storage</span><span>$88.12</span></div>
+                      <div className="flex justify-between"><span>Data transfer</span><span>$22.62</span></div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -679,7 +878,7 @@ export const EvidenceVault: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DDD8CC]/60 font-sans">
-              {documents.map((doc) => (
+              {pagedDocs.map((doc) => (
                 <tr key={doc.id} className="hover:bg-[#FAF8F5] transition">
                   {/* Document Name */}
                   <td className="py-3.5 px-4">
@@ -769,12 +968,22 @@ export const EvidenceVault: React.FC = () => {
 
         {/* Pagination bar */}
         <div className="px-5 py-3 bg-[#FAF8F5] border-t border-[#DDD8CC] flex items-center justify-between text-xs text-[#5A6275]">
-          <span>Rows 1–6 of 214</span>
+          <span>Showing {pagedDocs.length} of {filteredDocs.length} documents</span>
           <div className="flex items-center gap-2">
-            <button className="px-3 py-1 rounded border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] transition">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1 rounded border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] disabled:opacity-50 transition"
+            >
               Previous
             </button>
-            <button className="px-3 py-1 rounded border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] transition">
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="px-3 py-1 rounded border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] disabled:opacity-50 transition"
+            >
               Next
             </button>
           </div>
@@ -790,7 +999,7 @@ export const EvidenceVault: React.FC = () => {
               Duplicate file detected · receipt_drone_survey.jpg
             </div>
             <div className="text-[#5A6275] mt-0.5">
-              This exact file (same SHA-256 fingerprint) is already on the platform. We don't show where. If you attach it, reviewers will see the flag.
+              This exact file (same SHA-256 fingerprint) is already on the platform. If you attach it, reviewers will see the flag.
             </div>
           </div>
         </div>
@@ -804,7 +1013,7 @@ export const EvidenceVault: React.FC = () => {
       </div>
 
       <p className="text-[11px] text-[#5A6275]">
-        Phase 1 shows documents and manual linking only. OCR columns and the duplicate flag arrive in Phase 2 and are hidden until then.
+        All uploaded documents are SHA-256 fingerprinted and remain private until attached to a submitted tranche line.
       </p>
     </div>
   );

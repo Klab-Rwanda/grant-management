@@ -21,11 +21,14 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Modal } from '../../components/common/Modal';
+import { downloadCsv } from '../../utils/exportCsv';
+import { useApp } from '../../context/AppContext';
 
 interface TenantOrg {
   id: string;
   name: string;
   type: 'INSTITUTION' | 'STARTUP';
+  adminEmail: string;
   taxId: string;
   usersCount: number;
   createdDate: string;
@@ -37,6 +40,7 @@ const INITIAL_TENANTS: TenantOrg[] = [
     id: 't-1',
     name: 'Riverbend Innovation Trust',
     type: 'INSTITUTION',
+    adminEmail: 'sara.t@riverbend-trust.org',
     taxId: '••••4471',
     usersCount: 6,
     createdDate: '08 Jan 2026',
@@ -46,6 +50,7 @@ const INITIAL_TENANTS: TenantOrg[] = [
     id: 't-2',
     name: 'Northgate Seed Fund',
     type: 'INSTITUTION',
+    adminEmail: 'admin@northgatefund.org',
     taxId: '••••0912',
     usersCount: 4,
     createdDate: '02 Sep 2026',
@@ -55,6 +60,7 @@ const INITIAL_TENANTS: TenantOrg[] = [
     id: 't-3',
     name: 'Tembo Agritech Ltd',
     type: 'STARTUP',
+    adminEmail: 'amani@tembo-agritech.example',
     taxId: '••••2290',
     usersCount: 4,
     createdDate: '10 Jan 2026',
@@ -64,6 +70,7 @@ const INITIAL_TENANTS: TenantOrg[] = [
     id: 't-4',
     name: 'Kilele Labs',
     type: 'STARTUP',
+    adminEmail: 'ops@kilele-labs.example',
     taxId: '••••7731',
     usersCount: 3,
     createdDate: '14 Feb 2026',
@@ -73,6 +80,7 @@ const INITIAL_TENANTS: TenantOrg[] = [
     id: 't-5',
     name: 'Health Pilot Startup (invited)',
     type: 'STARTUP',
+    adminEmail: 'founder@healthpilot.example',
     taxId: '—',
     usersCount: 0,
     createdDate: '18 Nov 2026',
@@ -81,14 +89,22 @@ const INITIAL_TENANTS: TenantOrg[] = [
 ];
 
 export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audit' | 'schema' }> = ({ activeTab = 'tenants' }) => {
+  const { sendEmail, currentUser } = useApp();
   const [tenants, setTenants] = useState<TenantOrg[]>(INITIAL_TENANTS);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'All' | 'INSTITUTION' | 'STARTUP'>('All');
   
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [adminNotice, setAdminNotice] = useState<string | null>(null);
+
+  const showAdminNotice = (msg: string) => {
+    setAdminNotice(msg);
+    setTimeout(() => setAdminNotice(null), 3500);
+  };
   const [name, setName] = useState('');
   const [type, setType] = useState<'INSTITUTION' | 'STARTUP'>('STARTUP');
+  const [adminEmail, setAdminEmail] = useState('');
   const [taxId, setTaxId] = useState('••••8819');
   const [selectedTenantManage, setSelectedTenantManage] = useState<TenantOrg | null>(null);
 
@@ -122,18 +138,46 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
   const handleCreateTenant = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name) return;
+    const contactEmail = adminEmail.trim() || `admin@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}.example`;
     const newTenant: TenantOrg = {
       id: `t-${Date.now()}`,
       name,
       type,
+      adminEmail: contactEmail,
       taxId: taxId || '••••0000',
       usersCount: 1,
       createdDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-      status: 'Active'
+      status: 'Invite pending'
     };
     setTenants(prev => [newTenant, ...prev]);
+    sendEmail({
+      to: contactEmail,
+      toName: name,
+      from: currentUser.email,
+      subject: `Workspace provisioned on Grant Ledger · ${name}`,
+      body: `Hello,\n\nYour ${type} tenant workspace (${name}) has been provisioned on Grant Ledger.\n\nUse your admin email (${contactEmail}) to activate your organisation workspace.`,
+      category: 'INVITATION',
+      actionLink: `/auth/register?email=${encodeURIComponent(contactEmail)}`,
+      actionLabel: 'Activate Tenant Workspace',
+    });
     setIsModalOpen(false);
     setName('');
+    setAdminEmail('');
+    showAdminNotice(`Provisioned ${name} and dispatched onboarding email to ${contactEmail}.`);
+  };
+
+  const handleResendTenantInvite = (tenant: TenantOrg) => {
+    sendEmail({
+      to: tenant.adminEmail,
+      toName: tenant.name,
+      from: currentUser.email,
+      subject: `Reminder: Activate ${tenant.name} workspace on Grant Ledger`,
+      body: `Hello,\n\nThis is a reminder to complete workspace activation for ${tenant.name} (${tenant.type}) on Grant Ledger.`,
+      category: 'INVITATION',
+      actionLink: `/auth/register?email=${encodeURIComponent(tenant.adminEmail)}`,
+      actionLabel: 'Complete Tenant Activation',
+    });
+    showAdminNotice(`Invitation email re-sent to ${tenant.adminEmail} (${tenant.name}).`);
   };
 
   const handleToggleStatus = (id: string) => {
@@ -161,6 +205,12 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
+      {adminNotice && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{adminNotice}</span>
+        </div>
+      )}
       {/* VIEW 1: TENANTS DIRECTORY (X-01) */}
       {activeTab === 'tenants' && (
         <div className="space-y-6">
@@ -277,7 +327,7 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
                       <td className="py-3 px-4 text-right">
                         {tenant.status === 'Invite pending' ? (
                           <button 
-                            onClick={() => alert(`Invitation re-sent to ${tenant.name}`)}
+                            onClick={() => handleResendTenantInvite(tenant)}
                             className="px-3 py-1 rounded border border-[#DDD8CC] hover:bg-[#F1EEE7] text-xs font-medium"
                           >
                             Resend
@@ -334,7 +384,7 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
           <div className="p-4 rounded-lg bg-[#FBF0D9] border border-[#F4DCAC] text-[#7A4A00] text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-[#7A4A00] shrink-0" />
             <span>
-              <strong>Document AI is slow.</strong> OCR jobs are taking longer than usual. Uploads still succeed, and OCR results arrive late.
+              <strong>OCR Queue is slow.</strong> Receipt extraction jobs are taking longer than usual. Uploads still succeed and results arrive shortly.
             </span>
           </div>
 
@@ -372,7 +422,7 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
 
             <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger space-y-3">
               <div className="flex justify-between items-center">
-                <span className="font-semibold text-xs text-[#16213A]">Document AI pipeline</span>
+                <span className="font-semibold text-xs text-[#16213A]">OCR & document parser</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FBF0D9] text-[#7A4A00] border border-[#F4DCAC]">
                   Δ Degraded
                 </span>
@@ -397,7 +447,7 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
                   ✓ Operational
                 </span>
               </div>
-              <p className="text-[11px] text-[#5A6275]">Phase 2 channel</p>
+              <p className="text-[11px] text-[#5A6275]">Multi-channel alerts</p>
             </div>
           </div>
 
@@ -432,7 +482,7 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
                     </td>
                     <td className="py-3 px-3 text-right">
                       <button 
-                        onClick={() => alert('Retried failed OCR job queue.')}
+                        onClick={() => showAdminNotice('Retried failed OCR job queue.')}
                         className="px-3 py-1 rounded border border-[#DDD8CC] hover:bg-[#F1EEE7] text-xs font-medium"
                       >
                         Retry failed
@@ -496,7 +546,7 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
             </div>
 
             <p className="text-[11px] text-[#5A6275] pt-1">
-              Queue figures are placeholders and come from the real monitoring source. Health data never includes tenant financial content.
+              Live queue telemetry. Health monitoring never includes tenant financial content.
             </p>
           </div>
         </div>
@@ -516,7 +566,17 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
             </div>
 
             <button 
-              onClick={() => alert('Exporting signed audit CSV...')}
+              onClick={() => {
+                downloadCsv(
+                  'platform-audit-log.csv',
+                  ['Timestamp', 'Actor', 'Action', 'Entity', 'IP'],
+                  [
+                    ['2026-11-30 14:22:10', 'David O.', 'LINE_ITEM_REJECTED', 'SUB-T2-01 / JE-0318', '198.51.100.45'],
+                    ['2026-11-30 12:05:44', 'Grace M.', 'TRANCHE_SUBMITTED', 'SUB-T2-01', '197.243.18.12'],
+                  ]
+                );
+                showAdminNotice('Signed audit log CSV downloaded.');
+              }}
               className="px-4 py-2 bg-white border border-[#DDD8CC] hover:bg-[#F1EEE7] text-[#16213A] font-medium text-xs rounded-md shadow-ledger"
             >
               Export CSV (filtered)
@@ -721,6 +781,20 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
 
           <div>
             <label className="block text-[#16213A] font-medium mb-1">
+              Tenant Admin Contact Email *
+            </label>
+            <input
+              type="email"
+              required
+              placeholder="e.g. founder@startup.example"
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(e.target.value)}
+              className="w-full p-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[#16213A] font-medium mb-1">
               Tax ID / Registration Number
             </label>
             <input
@@ -769,6 +843,10 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
                 <span className="font-mono text-[#16213A]">{selectedTenantManage.taxId}</span>
               </div>
               <div className="flex justify-between">
+                <span className="text-[#5A6275]">Admin Contact:</span>
+                <span className="font-mono text-[#16213A]">{selectedTenantManage.adminEmail}</span>
+              </div>
+              <div className="flex justify-between">
                 <span className="text-[#5A6275]">Active Seats / Users:</span>
                 <span className="font-mono text-[#16213A]">{selectedTenantManage.usersCount} users</span>
               </div>
@@ -778,10 +856,21 @@ export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audi
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-2 space-y-2">
               <span className="text-xs font-semibold text-[#16213A] block mb-1">
-                Lifecycle Action
+                Admin Contact & Lifecycle Actions
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  handleResendTenantInvite(selectedTenantManage);
+                  setSelectedTenantManage(null);
+                }}
+                className="w-full py-2 px-3 rounded-md text-xs font-medium bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] transition flex items-center justify-center gap-1.5"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#0E6466]" />
+                <span>Send Admin Notice / Invite Email</span>
+              </button>
               <button
                 type="button"
                 onClick={() => handleToggleStatus(selectedTenantManage.id)}

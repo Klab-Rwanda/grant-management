@@ -19,7 +19,9 @@ export const StartupDashboard: React.FC = () => {
     activeGrant, 
     tranches, 
     transactions,
-    currentUser
+    currentUser,
+    currency,
+    formatMoney
   } = useApp();
 
   const cashOnHand = 89600.55;
@@ -36,19 +38,19 @@ export const StartupDashboard: React.FC = () => {
             Good morning, {currentUser.name.split(' ')[0]}
           </h1>
           <p className="text-xs text-[#5A6275] mt-0.5">
-            Books closed through 31 Oct 2026 · Functional currency USD
+            Books closed through 31 Oct 2026 · Functional currency {currency}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <Link
-            to="/startup/evidence"
+            to="/startup/evidence?view=upload"
             className="px-3.5 py-2 text-xs font-medium rounded-md bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] transition shadow-ledger"
           >
             Upload receipt
           </Link>
           <Link
-            to="/startup/ledger"
+            to="/startup/journal"
             className="px-3.5 py-2 text-xs font-medium rounded-md bg-[#0E6466] hover:bg-[#0A4F51] text-white transition shadow-sm"
           >
             New journal entry
@@ -69,7 +71,7 @@ export const StartupDashboard: React.FC = () => {
         </div>
 
         <Link
-          to="/startup/submissions"
+          to="/startup/tranches?view=readiness"
           className="px-3 py-1.5 rounded bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] font-medium text-xs whitespace-nowrap self-start sm:self-auto shadow-sm"
         >
           Fix issues
@@ -81,7 +83,7 @@ export const StartupDashboard: React.FC = () => {
         <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger">
           <span className="text-xs text-[#5A6275] block">Cash on hand</span>
           <span className="text-2xl font-serif text-[#16213A] mt-1 block">
-            ${cashOnHand.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            {formatMoney(cashOnHand)}
           </span>
           <span className="text-[11px] text-[#5A6275] mt-1 block">Bank + mobile money</span>
         </div>
@@ -89,7 +91,7 @@ export const StartupDashboard: React.FC = () => {
         <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger">
           <span className="text-xs text-[#5A6275] block">Net burn (3-mo avg)</span>
           <span className="text-2xl font-serif text-[#16213A] mt-1 block">
-            ${netBurn.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            {formatMoney(netBurn)}
           </span>
           <span className="text-[11px] text-[#5A6275] mt-1 block">per month</span>
         </div>
@@ -105,9 +107,9 @@ export const StartupDashboard: React.FC = () => {
         <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger">
           <span className="text-xs text-[#5A6275] block">Grant funds to claim</span>
           <span className="text-2xl font-serif text-[#16213A] mt-1 block">
-            ${grantFundsToClaim.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            {formatMoney(grantFundsToClaim)}
           </span>
-          <span className="text-[11px] text-[#5A6275] mt-1 block">Tagged to Tranche 2 of $50,000</span>
+          <span className="text-[11px] text-[#5A6275] mt-1 block">Tagged to Tranche 2 of {formatMoney(50000)}</span>
         </div>
       </div>
 
@@ -122,7 +124,7 @@ export const StartupDashboard: React.FC = () => {
                   Active grant · Climate-Smart Agriculture Accelerator 2026
                 </h2>
                 <p className="text-xs text-[#5A6275] mt-0.5">
-                  Riverbend Innovation Trust · Award $120,000.00 · 3 tranches
+                  Riverbend Innovation Trust · Award {formatMoney(120000)} · 3 tranches
                 </p>
               </div>
               <Link to="/startup/grants" className="text-xs text-[#0E6466] hover:underline font-medium">
@@ -144,7 +146,7 @@ export const StartupDashboard: React.FC = () => {
                 <tbody className="divide-y divide-[#DDD8CC]">
                   <tr className="hover:bg-[#FAF9F5]">
                     <td className="py-3 px-3 font-semibold text-[#16213A]">Tranche 1</td>
-                    <td className="py-3 px-3 font-mono">40,000.00</td>
+                    <td className="py-3 px-3 font-mono">{formatMoney(40000)}</td>
                     <td className="py-3 px-3">
                       <StatusBadge status="DISBURSED_AND_RECONCILED" size="sm" />
                     </td>
@@ -155,12 +157,12 @@ export const StartupDashboard: React.FC = () => {
                     <td className="py-3 px-3 font-bold text-[#16213A]">
                       Tranche 2
                     </td>
-                    <td className="py-3 px-3 font-mono font-bold">50,000.00</td>
+                    <td className="py-3 px-3 font-mono font-bold">{formatMoney(50000)}</td>
                     <td className="py-3 px-3">
                       <StatusBadge status="ACTIVE" size="sm" />
                     </td>
                     <td className="py-3 px-3">
-                      <Link to="/startup/submissions" className="text-[#0E6466] font-semibold hover:underline">
+                      <Link to="/startup/tranches?view=readiness" className="text-[#0E6466] font-semibold hover:underline">
                         Resolve 3 readiness issues
                       </Link>
                     </td>
@@ -168,7 +170,7 @@ export const StartupDashboard: React.FC = () => {
 
                   <tr className="hover:bg-[#FAF9F5] opacity-75">
                     <td className="py-3 px-3 text-[#5A6275]">Tranche 3</td>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">30,000.00</td>
+                    <td className="py-3 px-3 font-mono text-[#5A6275]">{formatMoney(30000)}</td>
                     <td className="py-3 px-3">
                       <StatusBadge status="LOCKED" size="sm" />
                     </td>
@@ -197,7 +199,7 @@ export const StartupDashboard: React.FC = () => {
                     <th className="py-2.5 px-3">Date</th>
                     <th className="py-2.5 px-3">Description</th>
                     <th className="py-2.5 px-3">Account</th>
-                    <th className="py-2.5 px-3 text-right font-mono">USD</th>
+                    <th className="py-2.5 px-3 text-right font-mono">{currency}</th>
                     <th className="py-2.5 px-3 font-mono">Grant tag</th>
                   </tr>
                 </thead>
@@ -206,7 +208,7 @@ export const StartupDashboard: React.FC = () => {
                     <td className="py-2.5 px-3 font-mono text-[#5A6275]">31 Oct</td>
                     <td className="py-2.5 px-3 font-medium text-[#16213A]">October payroll — R&D</td>
                     <td className="py-2.5 px-3 text-[#5A6275]">6010 R&D Personnel</td>
-                    <td className="py-2.5 px-3 text-right font-mono font-medium">9,600.00</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-medium">{formatMoney(9600)}</td>
                     <td className="py-2.5 px-3">
                       <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#ECEAE4] text-[#4A5266]">
                         T2 · R&D Personnel
@@ -218,7 +220,7 @@ export const StartupDashboard: React.FC = () => {
                     <td className="py-2.5 px-3 font-mono text-[#5A6275]">28 Oct</td>
                     <td className="py-2.5 px-3 font-medium text-[#16213A]">Soil probes batch #4</td>
                     <td className="py-2.5 px-3 text-[#5A6275]">1500 Equipment</td>
-                    <td className="py-2.5 px-3 text-right font-mono font-medium">4,120.00</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-medium">{formatMoney(4120)}</td>
                     <td className="py-2.5 px-3">
                       <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#ECEAE4] text-[#4A5266]">
                         T2 · Equipment
@@ -230,7 +232,7 @@ export const StartupDashboard: React.FC = () => {
                     <td className="py-2.5 px-3 font-mono text-[#5A6275]">27 Oct</td>
                     <td className="py-2.5 px-3 font-medium text-[#16213A]">Cloud hosting</td>
                     <td className="py-2.5 px-3 text-[#5A6275]">6100 Cloud Infrastructure</td>
-                    <td className="py-2.5 px-3 text-right font-mono font-medium">412.18</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-medium">{formatMoney(412.18)}</td>
                     <td className="py-2.5 px-3 text-[#5A6275] text-[11px]">Not tagged</td>
                   </tr>
 
@@ -238,7 +240,7 @@ export const StartupDashboard: React.FC = () => {
                     <td className="py-2.5 px-3 font-mono text-[#5A6275]">25 Oct</td>
                     <td className="py-2.5 px-3 font-medium text-[#16213A]">Subscription receipts</td>
                     <td className="py-2.5 px-3 text-[#5A6275]">4100 Subscription revenue</td>
-                    <td className="py-2.5 px-3 text-right font-mono font-medium">2,950.00</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-medium">{formatMoney(2950)}</td>
                     <td className="py-2.5 px-3 text-[#5A6275]">—</td>
                   </tr>
                 </tbody>
@@ -256,18 +258,18 @@ export const StartupDashboard: React.FC = () => {
             </h3>
 
             <div className="space-y-2 text-xs">
-              <div className="p-2.5 rounded-md border border-[#F7C6C2] bg-[#FBE6E4] flex items-center justify-between">
+              <Link to="/startup/tranches?view=readiness" className="p-2.5 rounded-md border border-[#F7C6C2] bg-[#FBE6E4] flex items-center justify-between hover:opacity-90 transition">
                 <div className="flex items-center gap-2">
                   <span className="px-1.5 py-0.5 rounded bg-white text-[#9B1C1C] text-[10px] font-bold">
                     ⊗ Blocked
                   </span>
                   <span className="text-[#9B1C1C] font-medium">
-                    Equipment over cap by $1,380.00 (T2)
+                    Equipment over cap by {formatMoney(1380)} (T2)
                   </span>
                 </div>
-              </div>
+              </Link>
 
-              <div className="p-2.5 rounded-md border border-[#F4DCAC] bg-[#FBF0D9] flex items-center justify-between">
+              <Link to="/startup/evidence?view=upload" className="p-2.5 rounded-md border border-[#F4DCAC] bg-[#FBF0D9] flex items-center justify-between hover:opacity-90 transition">
                 <div className="flex items-center gap-2">
                   <span className="px-1.5 py-0.5 rounded bg-white text-[#7A4A00] text-[10px] font-bold">
                     Δ Missing
@@ -276,9 +278,9 @@ export const StartupDashboard: React.FC = () => {
                     2 receipts for T2 line items
                   </span>
                 </div>
-              </div>
+              </Link>
 
-              <div className="p-2.5 rounded-md border border-[#F4DCAC] bg-[#FBF0D9] flex items-center justify-between">
+              <Link to="/startup/milestones" className="p-2.5 rounded-md border border-[#F4DCAC] bg-[#FBF0D9] flex items-center justify-between hover:opacity-90 transition">
                 <div className="flex items-center gap-2">
                   <span className="px-1.5 py-0.5 rounded bg-white text-[#7A4A00] text-[10px] font-bold">
                     Δ Missing
@@ -287,9 +289,9 @@ export const StartupDashboard: React.FC = () => {
                     M-3 deliverable (owner: Joel K.)
                   </span>
                 </div>
-              </div>
+              </Link>
 
-              <div className="p-2.5 rounded-md border border-[#CADDF4] bg-[#E5EEF9] flex items-center justify-between">
+              <Link to="/startup/evidence" className="p-2.5 rounded-md border border-[#CADDF4] bg-[#E5EEF9] flex items-center justify-between hover:opacity-90 transition">
                 <div className="flex items-center gap-2">
                   <span className="px-1.5 py-0.5 rounded bg-white text-[#1E4E8C] text-[10px] font-bold">
                     ⓘ Review
@@ -298,7 +300,7 @@ export const StartupDashboard: React.FC = () => {
                     6 OCR results waiting for confirmation
                   </span>
                 </div>
-              </div>
+              </Link>
             </div>
           </div>
 
@@ -312,7 +314,7 @@ export const StartupDashboard: React.FC = () => {
               <div>
                 <div className="flex justify-between items-center mb-1">
                   <span className="text-[#16213A] font-medium">R&D Personnel</span>
-                  <span className="font-mono text-[#5A6275]">27,400 / 30,000</span>
+                  <span className="font-mono text-[#5A6275]">{formatMoney(27400, { decimals: 0 })} / {formatMoney(30000, { decimals: 0 })}</span>
                 </div>
                 <div className="w-full h-2 bg-[#F1EEE7] rounded-full overflow-hidden">
                   <div className="h-full bg-[#0E6466]" style={{ width: '91.3%' }}></div>
@@ -327,7 +329,7 @@ export const StartupDashboard: React.FC = () => {
                       ⊗ Over cap
                     </span>
                   </div>
-                  <span className="font-mono text-[#9B1C1C] font-bold">13,880 / 12,500</span>
+                  <span className="font-mono text-[#9B1C1C] font-bold">{formatMoney(13880, { decimals: 0 })} / {formatMoney(12500, { decimals: 0 })}</span>
                 </div>
                 <div className="w-full h-2 bg-[#F1EEE7] rounded-full overflow-hidden">
                   <div className="h-full bg-[#9B1C1C]" style={{ width: '100%' }}></div>
@@ -337,7 +339,7 @@ export const StartupDashboard: React.FC = () => {
               <div>
                 <div className="flex justify-between items-center mb-1">
                   <span className="text-[#16213A] font-medium">Contractors</span>
-                  <span className="font-mono text-[#5A6275]">6,920 / 7,500</span>
+                  <span className="font-mono text-[#5A6275]">{formatMoney(6920, { decimals: 0 })} / {formatMoney(7500, { decimals: 0 })}</span>
                 </div>
                 <div className="w-full h-2 bg-[#F1EEE7] rounded-full overflow-hidden">
                   <div className="h-full bg-[#0E6466]" style={{ width: '92.2%' }}></div>

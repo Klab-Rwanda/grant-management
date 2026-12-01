@@ -1,57 +1,96 @@
-import React, { useState } from 'react';
-import { ChevronDown, Check, Save } from 'lucide-react';
-
-interface StageSLA {
-  timer: string;
-  target: number;
-  remindAt: number;
-  escalateTo: string;
-}
+import React, { useEffect, useState } from 'react';
+import { ChevronDown, Check, Save, Mail, AlertCircle, Send } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useApp } from '../../context/AppContext';
+import { StageSLARule } from '../../types';
 
 export const SLARulesPage: React.FC = () => {
-  const [stages, setStages] = useState<StageSLA[]>([
-    {
-      timer: 'Stage 1 · Financial review',
-      target: 10,
-      remindAt: 7,
-      escalateTo: 'Program Manager',
-    },
-    {
-      timer: 'Stage 2 · Committee sign-off',
-      target: 5,
-      remindAt: 3,
-      escalateTo: 'Program Manager',
-    },
-    {
-      timer: 'Payout reconciliation after approval',
-      target: 2,
-      remindAt: 4,
-      escalateTo: 'Program Manager',
-    },
-  ]);
+  const { slaRules, updateSLARules, sendEmail, teamMembers, currentUser } = useApp();
 
-  // Startup side rules
-  const [changesReplyDays, setChangesReplyDays] = useState(7);
-  const [milestoneReminderDays, setMilestoneReminderDays] = useState(3);
-  const [offerResponseDays, setOfferResponseDays] = useState(14);
+  const [stages, setStages] = useState<StageSLARule[]>(slaRules.stages);
+  const [changesReplyDays, setChangesReplyDays] = useState(slaRules.changesReplyDays);
+  const [milestoneReminderDays, setMilestoneReminderDays] = useState(slaRules.milestoneReminderDays);
+  const [offerResponseDays, setOfferResponseDays] = useState(slaRules.offerResponseDays);
 
-  // Channels for SLA alerts
-  const [emailAlerts, setEmailAlerts] = useState(true);
-  const [inAppAlerts, setInAppAlerts] = useState(true);
-  const [smsAlerts, setSmsAlerts] = useState(false);
-  const [whatsAppAlerts, setWhatsAppAlerts] = useState(false);
+  const [emailAlerts, setEmailAlerts] = useState(slaRules.channels.email);
+  const [inAppAlerts, setInAppAlerts] = useState(slaRules.channels.inApp);
+  const [smsAlerts, setSmsAlerts] = useState(slaRules.channels.sms);
+  const [whatsAppAlerts, setWhatsAppAlerts] = useState(slaRules.channels.whatsApp);
 
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<{ text: string; emailId?: string } | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
-  const updateStage = (index: number, field: keyof StageSLA, value: any) => {
+  useEffect(() => {
+    setStages(slaRules.stages);
+    setChangesReplyDays(slaRules.changesReplyDays);
+    setMilestoneReminderDays(slaRules.milestoneReminderDays);
+    setOfferResponseDays(slaRules.offerResponseDays);
+    setEmailAlerts(slaRules.channels.email);
+    setInAppAlerts(slaRules.channels.inApp);
+    setSmsAlerts(slaRules.channels.sms);
+    setWhatsAppAlerts(slaRules.channels.whatsApp);
+  }, [slaRules]);
+
+  const invalidStage = stages.find((s) => s.remindAt >= s.target);
+
+  const updateStage = (index: number, field: keyof StageSLARule, value: any) => {
     const updated = [...stages];
     updated[index] = { ...updated[index], [field]: value };
     setStages(updated);
+    setValidationError(null);
   };
 
   const handleSave = () => {
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 3000);
+    if (invalidStage) {
+      setValidationError(
+        `Cannot save: reminder (day ${invalidStage.remindAt}) must come before target (day ${invalidStage.target}) for "${invalidStage.timer}".`
+      );
+      return;
+    }
+    setValidationError(null);
+    updateSLARules({
+      stages,
+      changesReplyDays,
+      milestoneReminderDays,
+      offerResponseDays,
+      channels: {
+        email: emailAlerts,
+        inApp: inAppAlerts,
+        sms: smsAlerts,
+        whatsApp: whatsAppAlerts,
+      },
+    });
+    setSavedNotice({ text: 'SLA rules and email escalation thresholds saved successfully.' });
+    setTimeout(() => setSavedNotice(null), 3500);
+  };
+
+  const handleSendTestSLAEmail = () => {
+    const firstEscalationRole = stages[0]?.escalateTo || 'Program Manager';
+    const matchingStaff =
+      teamMembers.find(
+        (m) => m.workspace === 'INSTITUTION' && m.roleLabel.toLowerCase().includes(firstEscalationRole.toLowerCase().split(' ')[0])
+      ) ||
+      teamMembers.find((m) => m.workspace === 'INSTITUTION') ||
+      currentUser;
+
+    const sent = sendEmail({
+      to: matchingStaff.email,
+      toName: matchingStaff.name,
+      from: 'sla-alerts@grantledger.app',
+      subject: `[Test SLA Escalation] ${stages[0]?.timer} · Day ${stages[0]?.remindAt} of ${stages[0]?.target}`,
+      body: `This is a test SLA escalation email configured on Riverbend Innovation Trust.\n\nActive Institution SLA Timers:\n${stages
+        .map((s) => `• ${s.timer}: Target ${s.target}d, Remind day ${s.remindAt} → Escalate to ${s.escalateTo}`)
+        .join('\n')}\n\nStartup Reminders:\n• Reply to changes requested: ${changesReplyDays} days\n• Milestone due reminder: ${milestoneReminderDays} days before\n• Offer response window: ${offerResponseDays} days\n\nChannels: Email (${emailAlerts ? 'ON' : 'OFF'}), In-app (${inAppAlerts ? 'ON' : 'OFF'}), SMS (${smsAlerts ? 'ON' : 'OFF'}), WhatsApp (${whatsAppAlerts ? 'ON' : 'OFF'})`,
+      category: 'SLA_ALERT',
+      actionLink: '/institution/reviews',
+      actionLabel: 'Open Review Queue',
+    });
+
+    setSavedNotice({
+      text: `Test SLA escalation email dispatched to ${matchingStaff.name} (${matchingStaff.email}).`,
+      emailId: sent.id,
+    });
+    setTimeout(() => setSavedNotice(null), 5000);
   };
 
   return (
@@ -63,7 +102,7 @@ export const SLARulesPage: React.FC = () => {
           <span>/</span>
           <span className="text-[#16213A] font-medium">SLA rules</span>
         </div>
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-serif font-bold text-[#16213A]">
               SLA rules & reminders
@@ -72,20 +111,46 @@ export const SLARulesPage: React.FC = () => {
               Applies to all programs unless a program overrides it · Business days exclude weekends and the holiday calendar below
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="px-4 py-2 bg-[#0E6466] hover:bg-[#0b4d4f] text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5"
-          >
-            <Save className="w-3.5 h-3.5" /> Save rules
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSendTestSLAEmail}
+              className="px-3.5 py-2 bg-white border border-[#DDD8CC] hover:bg-[#F1EEE7] text-[#16213A] text-xs font-medium rounded-lg shadow-sm transition flex items-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5 text-[#0E6466]" /> Send test SLA email
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="px-4 py-2 bg-[#0E6466] hover:bg-[#0b4d4f] text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5"
+            >
+              <Save className="w-3.5 h-3.5" /> Save rules
+            </button>
+          </div>
         </div>
       </div>
 
+      {validationError && (
+        <div className="p-3 bg-[#FFF5F5] border border-[#F7C6C2] rounded-lg text-[#C53030] text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{validationError}</span>
+        </div>
+      )}
+
       {savedNotice && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-900 text-xs flex items-center gap-2">
-          <Check className="w-4 h-4 text-emerald-600" />
-          <span>SLA rules and alert thresholds updated successfully.</span>
+        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-900 text-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{savedNotice.text}</span>
+          </div>
+          {savedNotice.emailId && (
+            <Link
+              to={`/institution/notifications?tab=emails&emailId=${savedNotice.emailId}`}
+              className="font-semibold text-[#0E6466] hover:underline shrink-0"
+            >
+              View sent email
+            </Link>
+          )}
         </div>
       )}
 
@@ -161,11 +226,11 @@ export const SLARulesPage: React.FC = () => {
         </div>
 
         {/* Error notice if remindAt >= target */}
-        {stages.some((s) => s.remindAt >= s.target) && (
+        {invalidStage && (
           <div className="flex items-center gap-1.5 text-xs text-[#C53030] pt-1 font-medium">
             <span className="w-3.5 h-3.5 rounded-full border border-[#C53030] flex items-center justify-center text-[10px] font-bold">⊗</span>
             <span>
-              The reminder (day {stages.find((s) => s.remindAt >= s.target)?.remindAt}) must come before the target (day {stages.find((s) => s.remindAt >= s.target)?.target})
+              The reminder (day {invalidStage.remindAt}) must come before the target (day {invalidStage.target})
             </span>
           </div>
         )}
@@ -219,7 +284,16 @@ export const SLARulesPage: React.FC = () => {
 
       {/* Card 3: Channels for SLA alerts */}
       <div className="bg-white rounded-xl border border-[#DDD8CC] shadow-sm p-6 space-y-4">
-        <h2 className="text-base font-serif font-bold text-[#16213A]">Channels for SLA alerts</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-serif font-bold text-[#16213A]">Channels for SLA alerts</h2>
+          <Link
+            to="/institution/notifications?tab=emails"
+            className="text-xs font-medium text-[#0E6466] hover:underline inline-flex items-center gap-1"
+          >
+            <Mail className="w-3.5 h-3.5" />
+            <span>Open Email Outbox</span>
+          </Link>
+        </div>
 
         <div className="flex flex-wrap items-center gap-6">
           <label className="flex items-center gap-2 text-xs font-medium text-[#16213A] cursor-pointer">

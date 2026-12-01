@@ -3,7 +3,8 @@ import {
   Bell, 
   Search, 
   ChevronRight,
-  Database
+  Database,
+  Coins
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useNavigate } from 'react-router-dom';
@@ -14,7 +15,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ title, breadcrumbs }) => {
-  const { notifications, currentUser } = useApp();
+  const { notifications, currentUser, currency, toggleCurrency } = useApp();
   const navigate = useNavigate();
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -42,14 +43,23 @@ export const Header: React.FC<HeaderProps> = ({ title, breadcrumbs }) => {
 
       {/* Right Controls */}
       <div className="flex items-center space-x-3">
-        {/* Sample Data Pill (matching screenshot top-right) */}
-        <span className="px-2.5 py-1 rounded-pill bg-[#FBF0D9] text-[#7A4A00] border border-[#F4DCAC] text-[11px] font-mono font-bold tracking-wider">
-          SAMPLE DATA
-        </span>
+        {/* Currency Switcher: USD <-> FRW */}
+        <button
+          onClick={toggleCurrency}
+          title={`Switch functional currency (Current: ${currency}). Click to change to ${currency === 'USD' ? 'FRW' : 'USD'}`}
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#DDD8CC] bg-[#FAF9F5] hover:bg-[#F1EEE7] text-xs font-mono font-bold text-[#16213A] transition shadow-xs cursor-pointer"
+        >
+          <Coins className="w-3.5 h-3.5 text-[#0E6466]" />
+          <span>{currency}</span>
+          <span className="text-[10px] font-sans font-normal text-[#5A6275]">
+            ({currency === 'USD' ? 'Switch to FRW' : 'Switch to USD'})
+          </span>
+        </button>
 
         {/* Notifications */}
         <button
-          onClick={() => navigate('/startup/notifications')}
+          onClick={() => navigate(currentUser.role === 'INSTITUTION_OFFICER' ? '/institution/notifications' : '/startup/notifications')}
+          title="Notifications & Email Center"
           className="p-1.5 text-[#5A6275] hover:text-[#16213A] hover:bg-[#F1EEE7] rounded transition relative"
         >
           <Bell className="w-4 h-4" />

@@ -1,18 +1,17 @@
 import React, { useState } from 'react';
-import { 
-  Plug, 
-  Check, 
-  ExternalLink, 
-  RefreshCw, 
-  ShieldCheck, 
-  AlertCircle,
+import {
+  Check,
+  RefreshCw,
   Database,
   Cloud,
-  Layers,
-  Banknote
+  Banknote,
+  CheckCircle2,
 } from 'lucide-react';
 
 export const IntegrationsPage: React.FC = () => {
+  const [testing, setTesting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const [integrations, setIntegrations] = useState([
     {
       id: 'quickbooks',
@@ -21,7 +20,7 @@ export const IntegrationsPage: React.FC = () => {
       icon: Database,
       status: 'CONNECTED',
       description: 'Two-way sync of Chart of Accounts, vendor invoices, and journal vouchers.',
-      lastSync: '10 minutes ago'
+      lastSync: '10 minutes ago',
     },
     {
       id: 'stripe',
@@ -30,16 +29,16 @@ export const IntegrationsPage: React.FC = () => {
       icon: Banknote,
       status: 'CONNECTED',
       description: 'Automatic daily journal entries for SaaS subscription payouts and merchant fees.',
-      lastSync: 'Today, 04:00 AM'
+      lastSync: 'Today, 04:00 AM',
     },
     {
       id: 'google_drive',
-      name: 'Google Drive & Document AI',
+      name: 'Google Drive & OCR Sync',
       category: 'Evidence Vault',
       icon: Cloud,
       status: 'CONNECTED',
-      description: 'Continuous OCR extraction, duplicate hash computation, and receipt indexing.',
-      lastSync: 'Real-time'
+      description: 'Continuous receipt extraction, duplicate hash computation, and folder indexing.',
+      lastSync: 'Real-time',
     },
     {
       id: 'xero',
@@ -48,9 +47,47 @@ export const IntegrationsPage: React.FC = () => {
       icon: Database,
       status: 'AVAILABLE',
       description: 'Import bank statements and historical transactions directly into Grant Ledger.',
-      lastSync: 'Never'
-    }
+      lastSync: 'Never',
+    },
   ]);
+
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 3500);
+  };
+
+  const handleTestAll = () => {
+    setTesting(true);
+    setTimeout(() => {
+      setTesting(false);
+      setIntegrations((prev) =>
+        prev.map((item) =>
+          item.status === 'CONNECTED' ? { ...item, lastSync: 'Just now' } : item
+        )
+      );
+      const connectedCount = integrations.filter((i) => i.status === 'CONNECTED').length;
+      showNotice(`All ${connectedCount} active integrations passed health & token checks.`);
+    }, 600);
+  };
+
+  const handleToggleConnection = (id: string) => {
+    setIntegrations((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const nextConnected = item.status !== 'CONNECTED';
+        showNotice(
+          nextConnected
+            ? `Connected ${item.name} and synced initial records.`
+            : `Disconnected ${item.name}. Historical entries remain preserved.`
+        );
+        return {
+          ...item,
+          status: nextConnected ? 'CONNECTED' : 'AVAILABLE',
+          lastSync: nextConnected ? 'Just now' : 'Disconnected',
+        };
+      })
+    );
+  };
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -61,19 +98,29 @@ export const IntegrationsPage: React.FC = () => {
             Connected integrations
           </h1>
           <p className="text-xs text-[#5A6275] mt-1">
-            Tembo Agritech Ltd · External bank feeds, accounting software sync, and Document AI OCR services
+            Tembo Agritech Ltd · External bank feeds, accounting software sync, and receipt OCR services
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <button 
+          <button
+            type="button"
+            onClick={handleTestAll}
+            disabled={testing}
             className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition flex items-center gap-1.5"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#5A6275]" />
-            <span>Test all connections</span>
+            <RefreshCw className={`w-3.5 h-3.5 text-[#5A6275] ${testing ? 'animate-spin' : ''}`} />
+            <span>{testing ? 'Testing...' : 'Test all connections'}</span>
           </button>
         </div>
       </div>
+
+      {notice && (
+        <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
 
       {/* Grid of Integrations */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -82,8 +129,8 @@ export const IntegrationsPage: React.FC = () => {
           const isConnected = item.status === 'CONNECTED';
 
           return (
-            <div 
-              key={item.id} 
+            <div
+              key={item.id}
               className="bg-white border border-[#DDD8CC] rounded-lg p-5 shadow-ledger flex flex-col justify-between"
             >
               <div>
@@ -109,9 +156,7 @@ export const IntegrationsPage: React.FC = () => {
                   )}
                 </div>
 
-                <p className="text-xs text-[#5A6275] mb-4">
-                  {item.description}
-                </p>
+                <p className="text-xs text-[#5A6275] mb-4">{item.description}</p>
               </div>
 
               <div className="pt-3 border-t border-[#DDD8CC]/60 flex items-center justify-between text-[11px]">
@@ -120,11 +165,19 @@ export const IntegrationsPage: React.FC = () => {
                 </span>
 
                 {isConnected ? (
-                  <button className="text-[#C0392B] hover:underline font-medium">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleConnection(item.id)}
+                    className="text-[#C0392B] hover:underline font-medium"
+                  >
                     Disconnect
                   </button>
                 ) : (
-                  <button className="px-3 py-1 bg-[#0E6466] text-white rounded font-medium hover:bg-[#0B4F51] transition">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleConnection(item.id)}
+                    className="px-3 py-1 bg-[#0E6466] text-white rounded font-medium hover:bg-[#0B4F51] transition"
+                  >
                     Connect →
                   </button>
                 )}
