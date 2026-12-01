@@ -9,14 +9,6 @@ import {
   Lock,
   Search,
   CheckCircle2,
-<<<<<<< HEAD
-  FileText
-} from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-
-export const TrancheManagement: React.FC = () => {
-  const navigate = useNavigate();
-=======
   FileText,
   Mail,
   Send
@@ -28,7 +20,6 @@ import { Modal } from '../../components/common/Modal';
 export const TrancheManagement: React.FC = () => {
   const navigate = useNavigate();
   const { sendEmail, addNotification, currentUser } = useApp();
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   const [searchParams] = useSearchParams();
   const viewMode = searchParams.get('view') || 'allocation'; // 'allocation' | 'readiness' | 'sign' | 'changes'
 
@@ -37,11 +28,6 @@ export const TrancheManagement: React.FC = () => {
   const [selectedLines, setSelectedLines] = useState<string[]>(['JE-0270']);
   const [categoryFilter, setCategoryFilter] = useState('All categories');
   const [evidenceFilter, setEvidenceFilter] = useState('Any');
-<<<<<<< HEAD
-
-  // Exact Line Items from D-01 screenshot:
-  const lineItems = [
-=======
   const [recheckMsg, setRecheckMsg] = useState<string | null>(null);
   const [isAskJoelOpen, setIsAskJoelOpen] = useState(false);
   const [joelMessage, setJoelMessage] = useState(
@@ -59,7 +45,6 @@ export const TrancheManagement: React.FC = () => {
   };
 
   const [lineItems, setLineItems] = useState([
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     {
       entry: 'JE-0233',
       description: 'Field sensor kits ×12',
@@ -171,9 +156,6 @@ export const TrancheManagement: React.FC = () => {
 
           <button 
             disabled={!resolvedLines['JE-0318']}
-<<<<<<< HEAD
-            onClick={() => navigate('/startup/tranches')}
-=======
             onClick={() => {
               sendEmail({
                 to: 'david.o@riverbend-trust.org',
@@ -193,19 +175,12 @@ export const TrancheManagement: React.FC = () => {
               });
               showNotice('Resubmitted SUB-T2-01 to Riverbend Innovation Trust.');
             }}
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
             className={`px-4 py-2 text-xs font-medium rounded-lg shadow-ledger transition ${
               resolvedLines['JE-0318']
                 ? 'bg-[#0E6466] hover:bg-[#0B4F51] text-white'
                 : 'bg-[#EAE6DD] text-[#5A6275] cursor-not-allowed'
             }`}
           >
-<<<<<<< HEAD
-            Resubmit (2 of 3 resolved)
-          </button>
-        </div>
-
-=======
             Resubmit ({Object.values(resolvedLines).filter(Boolean).length} of 3 resolved)
           </button>
         </div>
@@ -217,7 +192,6 @@ export const TrancheManagement: React.FC = () => {
           </div>
         )}
 
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
         {/* 4 Summary Cards matching D-04 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-[#DDD8CC] rounded-xl p-5 shadow-ledger">
@@ -321,19 +295,6 @@ export const TrancheManagement: React.FC = () => {
                   The invoice total is $4,100.00 but $4,120.00 was claimed.
                 </td>
                 <td className="py-3.5 px-4">
-<<<<<<< HEAD
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setResolvedLines({ ...resolvedLines, 'JE-0318': true })}
-                      className="px-3 py-1.5 rounded-lg bg-[#0E6466] hover:bg-[#0B4F51] text-white text-xs font-medium shadow-ledger transition"
-                    >
-                      Adjust to 4,100.00
-                    </button>
-                    <button className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition">
-                      Reply
-                    </button>
-                  </div>
-=======
                   {resolvedLines['JE-0318'] ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E8F3F1] border border-[#0E6466]/20 text-[#0E6466] text-[11px] font-medium">
                       <Check className="w-3 h-3 text-[#0E6466]" /> Adjusted to 4,100.00
@@ -359,7 +320,6 @@ export const TrancheManagement: React.FC = () => {
                       </button>
                     </div>
                   )}
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
                 </td>
               </tr>
             </tbody>
@@ -408,8 +368,6 @@ export const TrancheManagement: React.FC = () => {
             </div>
           </div>
         </div>
-<<<<<<< HEAD
-=======
 
         <Modal
           isOpen={isReplyModalOpen}
@@ -464,7 +422,6 @@ export const TrancheManagement: React.FC = () => {
             </div>
           </form>
         </Modal>
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       </div>
     );
   }
@@ -644,15 +601,11 @@ export const TrancheManagement: React.FC = () => {
                   </div>
 
                   <div className="text-center pt-1">
-<<<<<<< HEAD
-                    <button type="button" className="text-xs text-[#5A6275] hover:text-[#16213A] hover:underline">
-=======
                     <button
                       type="button"
                       onClick={() => setIsSendBackOpen(true)}
                       className="text-xs text-[#5A6275] hover:text-[#16213A] hover:underline"
                     >
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
                       Send back to Amani with a note
                     </button>
                   </div>
@@ -670,24 +623,6 @@ export const TrancheManagement: React.FC = () => {
               )}
             </div>
 
-<<<<<<< HEAD
-            {/* After Submit (Success State) Card matching D-03 bottom right */}
-            <div className="bg-[#EFF6FF] border border-[#3B82F6]/20 rounded-xl p-5 space-y-2 text-xs">
-              <div className="text-[11px] font-semibold text-[#1D4ED8] uppercase tracking-wider">
-                AFTER SUBMIT (SUCCESS STATE)
-              </div>
-              <div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[#3B82F6]/30 text-[#1D4ED8] text-[11px] font-medium">
-                  <Clock className="w-3 h-3 text-[#3B82F6]" /> Submitted · in review
-                </span>
-              </div>
-              <p className="text-[#5A6275] text-[11px] leading-relaxed pt-1">
-                Submission SUB-T2-01 sent to Riverbend Innovation Trust. Review SLA: 10 business days, so expect a decision by 8 Dec 2026.
-              </p>
-            </div>
-          </div>
-        </div>
-=======
             {actionNotice && (
               <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs">
                 {actionNotice}
@@ -764,7 +699,6 @@ export const TrancheManagement: React.FC = () => {
             </div>
           </form>
         </Modal>
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       </div>
     );
   }
@@ -787,29 +721,22 @@ export const TrancheManagement: React.FC = () => {
           </div>
 
           <button 
-<<<<<<< HEAD
-            onClick={() => alert('Re-running all compliance checks against ledger...')}
-=======
             onClick={() => {
               setRecheckMsg('Compliance checks re-run against ledger · 3 blocking issues remain.');
               setTimeout(() => setRecheckMsg(null), 4000);
             }}
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
             className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition"
           >
             Run again
           </button>
         </div>
 
-<<<<<<< HEAD
-=======
         {recheckMsg && (
           <div className="p-3 rounded-lg bg-[#E5EEF9] border border-[#CADDF4] text-[#1E4E8C] text-xs font-medium">
             {recheckMsg}
           </div>
         )}
 
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
         {/* 3 issues are blocking submission Banner matching D-02 */}
         <div className="p-4 bg-[#FDF2F2] border border-[#C0392B]/20 rounded-xl flex items-start gap-3 text-xs text-[#C0392B]">
           <span className="font-bold text-base leading-none mt-0.5">⊗</span>
@@ -902,19 +829,12 @@ export const TrancheManagement: React.FC = () => {
                 </h3>
               </div>
               <button 
-<<<<<<< HEAD
-                onClick={() => navigate('/startup/milestones')}
-                className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition self-start sm:self-auto"
-              >
-                Ask Joel K.
-=======
                 type="button"
                 onClick={() => setIsAskJoelOpen(true)}
                 className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] text-xs font-medium transition self-start sm:self-auto inline-flex items-center gap-1.5"
               >
                 <Mail className="w-3.5 h-3.5 text-[#0E6466]" />
                 <span>Ask Joel K.</span>
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
               </button>
             </div>
             <p className="text-xs text-[#5A6275]">
@@ -972,8 +892,6 @@ export const TrancheManagement: React.FC = () => {
             Send to Founder for signature
           </button>
         </div>
-<<<<<<< HEAD
-=======
 
         <Modal
           isOpen={isAskJoelOpen}
@@ -1052,7 +970,6 @@ export const TrancheManagement: React.FC = () => {
             </div>
           </form>
         </Modal>
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       </div>
     );
   }
@@ -1082,15 +999,11 @@ export const TrancheManagement: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-<<<<<<< HEAD
-          <button className="px-3.5 py-2 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition">
-=======
           <button
             type="button"
             onClick={() => navigate('/startup/journal')}
             className="px-3.5 py-2 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition"
           >
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
             Tag ledger entries
           </button>
           <Link
@@ -1102,8 +1015,6 @@ export const TrancheManagement: React.FC = () => {
         </div>
       </div>
 
-<<<<<<< HEAD
-=======
       {actionNotice && (
         <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -1111,7 +1022,6 @@ export const TrancheManagement: React.FC = () => {
         </div>
       )}
 
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       {/* 3 Category Cap Cards matching D-01 */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Card 1: R&D Personnel */}
@@ -1330,16 +1240,6 @@ export const TrancheManagement: React.FC = () => {
         {/* Selection Action Bar matching D-01 bottom */}
         <div className="px-5 py-3 bg-[#FAF8F5] border-t border-[#DDD8CC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <span className="text-[#5A6275]">
-<<<<<<< HEAD
-            1 selected · showing 6 of 24
-          </span>
-
-          <div className="flex items-center gap-2">
-            <button className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] transition">
-              Move to another tranche
-            </button>
-            <button 
-=======
             {selectedLines.length} selected · showing {lineItems.length} items
           </span>
 
@@ -1358,15 +1258,11 @@ export const TrancheManagement: React.FC = () => {
             </button>
             <button 
               type="button"
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
               onClick={() => navigate('/startup/evidence?view=upload')}
               className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] bg-white text-[#16213A] hover:bg-[#F1EEE7] transition"
             >
               Attach evidence
             </button>
-<<<<<<< HEAD
-            <button className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] bg-white text-[#5A6275] hover:text-[#C0392B] transition">
-=======
             <button
               type="button"
               disabled={selectedLines.length === 0}
@@ -1377,7 +1273,6 @@ export const TrancheManagement: React.FC = () => {
               }}
               className="px-3 py-1.5 rounded-lg border border-[#DDD8CC] bg-white text-[#5A6275] hover:text-[#C0392B] disabled:opacity-50 transition"
             >
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
               Untag
             </button>
           </div>

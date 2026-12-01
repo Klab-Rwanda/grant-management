@@ -249,27 +249,6 @@ export const GrantPrograms: React.FC = () => {
           </table>
         </div>
       </div>
-
-      {/* Empty State Card (matching bottom of B-01) */}
-      <div className="bg-white border border-[#DDD8CC] rounded-xl p-8 shadow-ledger text-center space-y-2">
-        <div className="text-[11px] font-semibold text-[#5A6275] uppercase tracking-wider">
-          EMPTY STATE (NEW INSTITUTION)
-        </div>
-        <h3 className="font-semibold text-sm text-[#16213A]">
-          No programs yet
-        </h3>
-        <p className="text-xs text-[#5A6275] max-w-md mx-auto">
-          Create a program to set the funding pool, currency and default tranche rules. You'll add startups afterwards.
-        </p>
-        <div className="pt-2">
-          <Link
-            to="/institution/programs/new"
-            className="px-4 py-2 text-xs font-medium rounded-lg bg-[#0E6466] hover:bg-[#0B4F51] text-white shadow-ledger transition inline-block"
-          >
-            Create your first program
-          </Link>
-        </div>
-      </div>
     </div>
   );
 };
@@ -277,12 +256,9 @@ export const GrantPrograms: React.FC = () => {
 // Program Detail Screen matching B-04
 export const ProgramDetail: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'grants' | 'rules' | 'access' | 'activity'>('grants');
-<<<<<<< HEAD
-=======
   const [programNotice, setProgramNotice] = useState<string | null>(null);
   const [programName, setProgramName] = useState('Climate-Smart Agriculture Accelerator 2026');
   const [isEditingName, setIsEditingName] = useState(false);
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 
   // Exact grantees from B-04 screenshot:
   const grantees = [
@@ -341,11 +317,6 @@ export const ProgramDetail: React.FC = () => {
       {/* Header matching B-04 */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
-<<<<<<< HEAD
-          <h1 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
-            Climate-Smart Agriculture Accelerator 2026
-          </h1>
-=======
           {isEditingName ? (
             <div className="flex items-center gap-2">
               <input
@@ -371,24 +342,18 @@ export const ProgramDetail: React.FC = () => {
               {programName}
             </h1>
           )}
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           <p className="text-xs text-[#5A6275] mt-1 font-sans">
             Pool $600,000 · Committed $520,000 · Disbursed & reconciled $210,000 · Review SLA 10 business days
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-<<<<<<< HEAD
-          <button className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition">
-            Edit program
-=======
           <button
             type="button"
             onClick={() => setIsEditingName((v) => !v)}
             className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] shadow-ledger transition"
           >
             {isEditingName ? 'Cancel edit' : 'Edit program'}
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
           </button>
           <Link
             to="/institution/programs/setup-grant"
@@ -399,15 +364,12 @@ export const ProgramDetail: React.FC = () => {
         </div>
       </div>
 
-<<<<<<< HEAD
-=======
       {programNotice && (
         <div className="p-3 bg-[#E4F1E8] border border-[#C8E4D1] text-[#1D5E3A] rounded-lg text-xs font-medium">
           {programNotice}
         </div>
       )}
 
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-[#DDD8CC] text-xs font-medium">
         <button

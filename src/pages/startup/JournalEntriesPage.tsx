@@ -67,11 +67,7 @@ const postExpenseWithApi = async (validationRef: string): Promise<PostReceipt> =
 };
 
 export const JournalEntriesPage: React.FC = () => {
-<<<<<<< HEAD
-  const { addTransaction, transactions, documents, budgetCategories, activeGrant, tranches } = useApp();
-=======
   const { addTransaction, transactions, documents, budgetCategories, activeGrant, tranches, formatMoney } = useApp();
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 
   const activeTranches = tranches.filter(
     (tranche) => tranche.grantId === activeGrant.id && (tranche.status === 'ACTIVE' || tranche.status === 'DRAFT')
@@ -134,19 +130,11 @@ export const JournalEntriesPage: React.FC = () => {
     ...(!isEligibleCategory ? [`${category} is not eligible under ${activeGrant.programName}.`] : []),
     ...(!selectedEvidence ? ['Choose a verified receipt from the evidence vault.'] : []),
     ...(selectedEvidence && Math.abs(selectedEvidence.amount - amount) > 0.01
-<<<<<<< HEAD
-      ? [`Evidence amount $${selectedEvidence.amount.toLocaleString()} does not match the expense amount.`]
-      : []),
-    ...(!trancheId ? ['Tag this expense to an active grant tranche.'] : []),
-    ...(selectedBudget && amount > budgetRemaining
-      ? [`Only $${budgetRemaining.toLocaleString()} remains in the ${category} budget.`]
-=======
       ? [`Evidence amount ${formatMoney(selectedEvidence.amount)} does not match the expense amount.`]
       : []),
     ...(!trancheId ? ['Tag this expense to an active grant tranche.'] : []),
     ...(selectedBudget && amount > budgetRemaining
       ? [`Only ${formatMoney(budgetRemaining)} remains in the ${category} budget.`]
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
       : []),
   ];
 
@@ -208,11 +196,7 @@ export const JournalEntriesPage: React.FC = () => {
 
   const readinessChecks = [
     { label: 'Expense details complete', ok: Boolean(entryDate && reference.trim() && description.trim()), detail: 'Date, reference and description' },
-<<<<<<< HEAD
-    { label: 'Amount entered', ok: amount > 0, detail: amount > 0 ? `$${amount.toLocaleString()} USD` : 'Awaiting amount' },
-=======
     { label: 'Amount entered', ok: amount > 0, detail: amount > 0 ? formatMoney(amount) : 'Awaiting amount' },
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     { label: 'Category eligible', ok: isEligibleCategory, detail: category },
     { label: 'Verified evidence selected', ok: Boolean(selectedEvidence?.verificationStatus === 'VERIFIED'), detail: selectedEvidence?.fileName ?? 'No receipt selected' },
     { label: 'Tranche tagged', ok: Boolean(trancheId), detail: selectedTranche ? `Tranche #${selectedTranche.trancheNumber}` : 'No tranche selected' },

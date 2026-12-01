@@ -1,65 +1,67 @@
 import React, { useState } from 'react';
-<<<<<<< HEAD
-import { useNavigate, Link } from 'react-router-dom';
-=======
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 import {
   ArrowRight,
-  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
-  Landmark,
-<<<<<<< HEAD
-=======
   Mail,
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   ShieldCheck,
-  Sparkles,
-  Wallet,
+  UserCheck,
   XCircle,
-  type LucideIcon,
 } from 'lucide-react';
+import { AuthApiError } from '../../api/auth';
 import { useApp } from '../../context/AppContext';
-import { UserRole } from '../../types';
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { switchRole } = useApp();
-  
-  const [email, setEmail] = useState('amani@tembo-agritech.example');
-  const [password, setPassword] = useState('•••••••••');
-  const [rememberMe, setRememberMe] = useState(false);
-  const [showError, _setShowError] = useState(false);
+  const { loginWithBackend } = useApp();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Normal direct role redirection based on email
-    if (email.includes('admin') || email.includes('gov')) {
-      switchRole('PLATFORM_ADMIN');
-      navigate('/admin/tenants');
-    } else if (email.includes('riverbend') || email.includes('invest') || email.includes('david')) {
-      switchRole('INSTITUTION_OFFICER');
-      navigate('/institution/dashboard');
-    } else {
-      switchRole('STARTUP_FOUNDER');
-      navigate('/startup/dashboard');
-    }
-  };
+    const trimmedEmail = email.trim();
 
-  const handleQuickPersona = (role: UserRole) => {
-    switchRole(role);
-    if (role === 'STARTUP_FOUNDER') navigate('/startup/dashboard');
-    else if (role === 'INSTITUTION_OFFICER') navigate('/institution/dashboard');
-    else navigate('/admin/tenants');
+    if (!emailPattern.test(trimmedEmail) || !password) {
+      setError('Please provide a valid email and password.');
+      return;
+    }
+
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      await loginWithBackend({
+        email: trimmedEmail,
+        password,
+        isPlatformAdmin,
+        rememberMe,
+      });
+      navigate(isPlatformAdmin ? '/admin/tenants' : '/startup/dashboard');
+    } catch (err) {
+      if (err instanceof AuthApiError) {
+        setError(err.message);
+      } else {
+        setError('Unable to sign in right now. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="min-h-screen flex bg-[#F7F5F0]">
-      {/* Left Column: Deep Navy Brand Panel (Matching G-02) */}
+      {/* Left Column: Deep Navy Brand Panel */}
       <div className="hidden lg:flex lg:w-5/12 bg-[#16213A] text-white p-12 flex-col justify-between">
-        {/* Brand header */}
         <div className="flex items-center space-x-2.5">
           <div className="w-6 h-6 rounded bg-white text-[#16213A] flex items-center justify-center font-bold text-xs">
             G
@@ -69,7 +71,6 @@ export const LoginPage: React.FC = () => {
           </span>
         </div>
 
-        {/* Center Headline */}
         <div className="max-w-md my-auto">
           <h1 className="text-3xl font-serif font-normal leading-tight text-white mb-4">
             One sign-in for every workspace you belong to
@@ -79,75 +80,73 @@ export const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Footer Note */}
         <div className="text-[11px] text-[#94A3B8]">
-          Accounts are created by invitation from a workspace admin.
+          Secured with JWT session authentication.
         </div>
       </div>
 
-      {/* Right Column: Sign In Form (Matching G-02) */}
+      {/* Right Column: Sign In Form */}
       <div className="w-full lg:w-7/12 flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md space-y-6">
-          {/* Header Row */}
           <div className="flex items-center justify-between">
             <h2 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
               Sign in
             </h2>
           </div>
 
-          {/* Quick Workspace Bar */}
-          <div className="p-3 bg-white border border-[#DDD8CC] rounded-lg shadow-ledger space-y-2">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#5A6275] block flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-[#0E6466]" />
-              Workspace Switch:
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => handleQuickPersona('STARTUP_FOUNDER')}
-                className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
-              >
-                Startup (Amani)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickPersona('INSTITUTION_OFFICER')}
-                className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
-              >
-                Reviewer (David)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickPersona('PLATFORM_ADMIN')}
-                className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
-              >
-                Admin (Sara)
-              </button>
-            </div>
+          {/* Account Type Selector matching backend /api/auth/login vs /api/platform/auth/login */}
+          <div className="grid grid-cols-2 gap-2 p-1 bg-[#EAE6DE] rounded-lg border border-[#DDD8CC]">
+            <button
+              type="button"
+              onClick={() => {
+                setIsPlatformAdmin(false);
+                setError(null);
+              }}
+              className={`py-2 px-3 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition ${
+                !isPlatformAdmin
+                  ? 'bg-white text-[#16213A] shadow-sm'
+                  : 'text-[#5A6275] hover:text-[#16213A]'
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              Workspace User
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsPlatformAdmin(true);
+                setError(null);
+              }}
+              className={`py-2 px-3 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition ${
+                isPlatformAdmin
+                  ? 'bg-white text-[#16213A] shadow-sm'
+                  : 'text-[#5A6275] hover:text-[#16213A]'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Platform Admin
+            </button>
           </div>
 
-          {/* Optional Error banner demo (as seen in G-02) */}
-          {showError && (
+          {error && (
             <div className="p-3.5 rounded-lg bg-[#FBE6E4] border border-[#F7C6C2] text-xs text-[#9B1C1C] flex items-start gap-2.5">
               <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#9B1C1C]" />
-              <div>
-                <strong className="font-semibold block">Email or password is incorrect</strong>
-                <span className="text-[11px]">4 attempts left before the account is locked for 15 minutes.</span>
-              </div>
+              <span>{error}</span>
             </div>
           )}
 
-          {/* Form */}
           <form onSubmit={handleLogin} className="space-y-4 text-xs">
             <div>
               <label className="block text-[#16213A] font-medium mb-1">
-                Work email
+                Email address
               </label>
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@organization.com"
                 className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
               />
             </div>
@@ -161,13 +160,25 @@ export const LoginPage: React.FC = () => {
                   Forgot password?
                 </Link>
               </div>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="w-full px-3 py-2 pr-10 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A6275] hover:text-[#0E6466]"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-2 pt-1">
@@ -179,15 +190,16 @@ export const LoginPage: React.FC = () => {
                 className="rounded border-[#DDD8CC] text-[#0E6466] focus:ring-[#0E6466]"
               />
               <label htmlFor="remember" className="text-[#5A6275] cursor-pointer">
-                Keep me signed in on this device for 12 hours
+                Keep me signed in on this device
               </label>
             </div>
 
             <button
               type="submit"
-              className="w-full py-2.5 px-4 bg-[#0E6466] hover:bg-[#0A4F51] text-white font-medium text-xs rounded-md shadow-sm transition"
+              disabled={isSubmitting}
+              className="w-full py-2.5 px-4 bg-[#0E6466] hover:bg-[#0A4F51] disabled:opacity-60 disabled:cursor-not-allowed text-white font-medium text-xs rounded-md shadow-sm transition"
             >
-              Sign in
+              {isSubmitting ? 'Signing in...' : 'Sign in'}
             </button>
           </form>
 
@@ -195,12 +207,8 @@ export const LoginPage: React.FC = () => {
             to="/auth/register"
             className="w-full py-2.5 px-4 bg-white border border-[#DDD8CC] hover:border-[#0E6466] text-[#0E6466] font-medium text-xs rounded-md shadow-sm transition flex items-center justify-center gap-2"
           >
-            Create account with invitation <ArrowRight className="w-3.5 h-3.5" />
+            Create an account <ArrowRight className="w-3.5 h-3.5" />
           </Link>
-
-          <p className="text-[11px] text-[#5A6275] text-center pt-2">
-            Have an invitation? Open the link in your email or create your account here.
-          </p>
         </div>
       </div>
     </div>
@@ -209,35 +217,17 @@ export const LoginPage: React.FC = () => {
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
-<<<<<<< HEAD
-  const { switchRole } = useApp();
-
-  const [role, setRole] = useState<UserRole>('STARTUP_FOUNDER');
-  const [fullName, setFullName] = useState('');
-  const [workEmail, setWorkEmail] = useState('');
-  const [organization, setOrganization] = useState('');
-  const [invitationCode, setInvitationCode] = useState('GRANT-2026-ALPHA');
-=======
   const [searchParams] = useSearchParams();
-  const { switchRole, acceptTeamInvite, sendEmail } = useApp();
+  const { registerWithBackend } = useApp();
 
-  const [role, setRole] = useState<UserRole>('STARTUP_FOUNDER');
   const [fullName, setFullName] = useState('');
-  const [workEmail, setWorkEmail] = useState(() => searchParams.get('email') || '');
-  const [organization, setOrganization] = useState('');
-  const [invitationCode, setInvitationCode] = useState(() => searchParams.get('code') || 'GRANT-2026-ALPHA');
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
+  const [email, setEmail] = useState(() => searchParams.get('email') || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const roleOptions: { role: UserRole; label: string; icon: LucideIcon }[] = [
-    { role: 'STARTUP_FOUNDER', label: 'Startup', icon: Wallet },
-    { role: 'INSTITUTION_OFFICER', label: 'Reviewer', icon: Landmark },
-    { role: 'PLATFORM_ADMIN', label: 'Admin', icon: ShieldCheck },
-  ];
 
   const passwordScore = [
     password.length >= 8,
@@ -248,19 +238,27 @@ export const RegisterPage: React.FC = () => {
   const passwordLabels = ['Enter a password', 'Weak', 'Fair', 'Good', 'Strong'];
   const passwordColors = ['bg-[#DDD8CC]', 'bg-[#9B1C1C]', 'bg-[#7A4A00]', 'bg-[#0E6466]', 'bg-[#1D5E3A]'];
 
-  const handleRegister = (event: React.FormEvent) => {
+  const handleRegister = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (!fullName.trim() || !workEmail.trim() || !organization.trim() || !invitationCode.trim()) {
-      setError('Complete every field from your invitation before continuing.');
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const passwordByteLength = new TextEncoder().encode(password).length;
+
+    if (!trimmedName) {
+      setError('Enter your full name.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail.trim())) {
-      setError('Enter a valid work email address.');
+    if (!emailPattern.test(trimmedEmail)) {
+      setError('Enter a valid email address.');
       return;
     }
     if (password.length < 8) {
-      setError('Create a password with at least 8 characters.');
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (passwordByteLength > 72) {
+      setError('Password must be 72 bytes or fewer.');
       return;
     }
     if (password !== confirmPassword) {
@@ -273,26 +271,24 @@ export const RegisterPage: React.FC = () => {
     }
 
     setError(null);
-<<<<<<< HEAD
-=======
-    const activated = acceptTeamInvite(workEmail.trim()) || acceptTeamInvite(invitationCode.trim());
-    if (!activated) {
-      sendEmail({
-        to: workEmail.trim(),
-        toName: fullName.trim(),
-        subject: `Welcome to Grant Ledger · ${organization.trim()}`,
-        body: `Hello ${fullName.trim()},\n\nYour account for ${organization.trim()} (${invitationCode.trim()}) has been created and activated.`,
-        category: 'SYSTEM',
-        actionLink: '/startup/dashboard',
-        actionLabel: 'Open Workspace',
-      });
-    }
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
-    switchRole(role);
+    setIsSubmitting(true);
 
-    if (role === 'STARTUP_FOUNDER') navigate('/auth/onboarding');
-    else if (role === 'INSTITUTION_OFFICER') navigate('/institution/dashboard');
-    else navigate('/admin/tenants');
+    try {
+      await registerWithBackend({
+        name: trimmedName,
+        email: trimmedEmail,
+        password,
+      });
+      navigate('/startup/dashboard');
+    } catch (err) {
+      if (err instanceof AuthApiError) {
+        setError(err.message);
+      } else {
+        setError('Unable to create your account right now. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -307,17 +303,16 @@ export const RegisterPage: React.FC = () => {
 
         <div className="max-w-md my-auto">
           <h1 className="text-3xl font-serif font-normal leading-tight text-white mb-4">
-            Start from an invitation, land in the right workspace.
+            Create your Grant Ledger account
           </h1>
           <p className="text-xs text-[#CBD5E1] leading-relaxed">
-            Your organization, role and grant access are confirmed before your account is created. No open signups and
-            no guesswork about permissions.
+            Register once with your name, email, and password to access your startup or grant workspace.
           </p>
           <div className="mt-8 space-y-3">
             {[
-              'Set up your organization profile',
-              'Choose your chart-of-accounts template',
-              'Enter a workspace built for your role',
+              'Track grants, tranches, and milestones',
+              'Maintain a double-entry ledger and evidence vault',
+              'Accept startup or institution workspace invitations',
             ].map((item) => (
               <div key={item} className="flex items-center gap-2.5 text-xs text-[#E2E8F0]">
                 <CheckCircle2 className="w-4 h-4 text-[#8FD3D1] shrink-0" />
@@ -328,58 +323,15 @@ export const RegisterPage: React.FC = () => {
         </div>
 
         <div className="text-[11px] text-[#94A3B8]">
-          Accounts are provisioned by a workspace administrator before registration.
+          Your session token is issued immediately after registration.
         </div>
       </div>
 
       <div className="w-full lg:w-7/12 flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-lg space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">Create your account</h2>
-              <p className="text-[11px] text-[#5A6275] mt-1">Accept your invitation and set a secure password.</p>
-            </div>
-            <span className="px-2.5 py-1 rounded-pill bg-[#E5EEF9] text-[#1E4E8C] border border-[#CADDF4] text-[10px] font-mono font-bold tracking-wider shrink-0">
-              INVITE ONLY
-            </span>
-          </div>
-
-          <div className="p-3 bg-white border border-[#DDD8CC] rounded-lg shadow-ledger flex items-start gap-2.5">
-            <Building2 className="w-4 h-4 mt-0.5 text-[#0E6466] shrink-0" />
-            <p className="text-[11px] text-[#5A6275] leading-relaxed">
-              Use the exact details from your invitation email. Your role determines the workspace you will see after
-              setup.
-            </p>
-          </div>
-
           <div>
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#5A6275] block mb-2">
-              I was invited as
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {roleOptions.map((option) => {
-                const Icon = option.icon;
-                const active = role === option.role;
-                return (
-                  <button
-                    key={option.role}
-                    type="button"
-                    onClick={() => {
-                      setRole(option.role);
-                      setError(null);
-                    }}
-                    className={`flex flex-col items-center gap-1.5 py-2.5 px-2 rounded-md border text-[11px] font-medium transition ${
-                      active
-                        ? 'border-[#0E6466] bg-[#E5EEF9] text-[#0E6466]'
-                        : 'border-[#DDD8CC] bg-[#F1EEE7] text-[#3E4A63] hover:border-[#8C8573]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
+            <h2 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">Create your account</h2>
+            <p className="text-[11px] text-[#5A6275] mt-1">Enter your name, email, and a secure password (at least 8 characters).</p>
           </div>
 
           {error && (
@@ -390,67 +342,44 @@ export const RegisterPage: React.FC = () => {
           )}
 
           <form onSubmit={handleRegister} className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[#16213A] font-medium mb-1">Full legal name</label>
-                <input
-                  type="text"
-                  required
-                  autoComplete="name"
-                  value={fullName}
-                  onChange={(event) => setFullName(event.target.value)}
-                  placeholder="Elena Rostova"
-                  className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
-                />
-              </div>
-              <div>
-                <label className="block text-[#16213A] font-medium mb-1">Work email</label>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={workEmail}
-                  onChange={(event) => setWorkEmail(event.target.value)}
-                  placeholder="name@organization.com"
-                  className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
-                />
-              </div>
+            <div>
+              <label className="block text-[#16213A] font-medium mb-1">Full name</label>
+              <input
+                type="text"
+                required
+                autoComplete="name"
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                placeholder="Elena Rostova"
+                className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[#16213A] font-medium mb-1">Email address</label>
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@organization.com"
+                className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[#16213A] font-medium mb-1">Organization</label>
-                <input
-                  type="text"
-                  required
-                  value={organization}
-                  onChange={(event) => setOrganization(event.target.value)}
-                  placeholder="BioGenix Labs Inc."
-                  className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
-                />
-              </div>
-              <div>
-                <label className="block text-[#16213A] font-medium mb-1">Invitation code</label>
-                <input
-                  type="text"
-                  required
-                  value={invitationCode}
-                  onChange={(event) => setInvitationCode(event.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] font-mono focus:outline-none focus:border-[#0E6466]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[#16213A] font-medium mb-1">Create password</label>
+                <label className="block text-[#16213A] font-medium mb-1">Password</label>
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
+                    minLength={8}
                     autoComplete="new-password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
+                    placeholder="At least 8 characters"
                     className="w-full px-3 py-2 pr-10 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
                   />
                   <button
@@ -479,9 +408,11 @@ export const RegisterPage: React.FC = () => {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  minLength={8}
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
+                  placeholder="Re-enter your password"
                   className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
                 />
                 {confirmPassword && password !== confirmPassword && (
@@ -499,15 +430,16 @@ export const RegisterPage: React.FC = () => {
                 className="mt-0.5 rounded border-[#DDD8CC] text-[#0E6466] focus:ring-[#0E6466]"
               />
               <label htmlFor="register-terms" className="text-[11px] text-[#5A6275] cursor-pointer leading-relaxed">
-                I confirm the invitation details are correct and agree to the workspace access and audit terms.
+                I confirm my account details are accurate and agree to the workspace access and audit terms.
               </label>
             </div>
 
             <button
               type="submit"
-              className="w-full py-2.5 px-4 bg-[#0E6466] hover:bg-[#0A4F51] text-white font-medium text-xs rounded-md shadow-sm transition flex items-center justify-center gap-2"
+              disabled={isSubmitting}
+              className="w-full py-2.5 px-4 bg-[#0E6466] hover:bg-[#0A4F51] disabled:opacity-60 disabled:cursor-not-allowed text-white font-medium text-xs rounded-md shadow-sm transition flex items-center justify-center gap-2"
             >
-              Complete registration <ArrowRight className="w-4 h-4" />
+              {isSubmitting ? 'Creating account...' : 'Create account'} <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
