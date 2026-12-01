@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node server/dev.mjs",
+    "dev": "node scripts/dev.mjs",
     "dev:vite": "vite",
-    "dev:email": "node server/emailServer.mjs",
+    "dev:email": "node scripts/emailServer.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
