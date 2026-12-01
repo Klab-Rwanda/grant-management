@@ -39,7 +39,7 @@ interface NavGroup {
 }
 
 export const Sidebar: React.FC = () => {
-  const { currentUser, switchRole, notifications } = useApp();
+  const { currentUser, switchRole, logout, notifications } = useApp();
   const navigate = useNavigate();
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
 
@@ -89,15 +89,9 @@ export const Sidebar: React.FC = () => {
     ]},
     { section: 'SETTINGS', items: [
       { label: 'SLA rules', path: '/institution/sla-rules', icon: Sliders },
-<<<<<<< HEAD
-      { label: 'Team & roles', path: '/startup/team', icon: Users },
-      { label: 'Audit log', path: '/institution/reports', icon: Activity },
-      { label: 'Notifications', path: '/startup/notifications', badge: '5', icon: Bell },
-=======
       { label: 'Team & roles', path: '/institution/team', icon: Users },
       { label: 'Audit log', path: '/institution/reports', icon: Activity },
       { label: 'Notifications & emails', path: '/institution/notifications', badge: notifBadge, icon: Bell },
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
     ]}
   ];
 
@@ -256,7 +250,10 @@ export const Sidebar: React.FC = () => {
           </div>
         </div>
         <button
-          onClick={() => navigate('/auth/login')}
+          onClick={() => {
+            logout();
+            navigate('/auth/login');
+          }}
           title="Sign out"
           className="p-1 text-[#5A6275] hover:text-[#16213A] rounded transition"
         >

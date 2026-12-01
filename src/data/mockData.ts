@@ -1,12 +1,8 @@
 import { 
   User, Grant, Tranche, Milestone, Transaction, 
   DocumentEvidence, BudgetCategory, SubmissionPackage, NotificationItem,
-<<<<<<< HEAD
-  DiscussionThread
-=======
   DiscussionThread,
   TeamMember, EmailMessage, EmailPreferences, SLARulesConfig, StaffRole, StaffWorkspace
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 } from '../types';
 
 export const STAFF_ROLE_META: Record<StaffRole, { label: string; permissions: string; workspace: StaffWorkspace }> = {
@@ -673,8 +669,6 @@ export const INITIAL_DISCUSSION_THREADS: DiscussionThread[] = [
     ]
   }
 ];
-<<<<<<< HEAD
-=======
 
 export const INITIAL_TEAM_MEMBERS: TeamMember[] = [
   {
@@ -840,4 +834,3 @@ export const INITIAL_SLA_RULES: SLARulesConfig = {
     whatsApp: false,
   },
 };
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe

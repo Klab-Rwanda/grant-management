@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/auth/:path*",
+      "destination": "https://grant-management-bn.onrender.com/api/auth/:path*"
+    },
+    {
+      "source": "/api/platform/auth/:path*",
+      "destination": "https://grant-management-bn.onrender.com/api/platform/auth/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

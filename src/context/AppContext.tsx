@@ -2,24 +2,24 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
   User, UserRole, Grant, Tranche, Milestone, Transaction, 
   DocumentEvidence, BudgetCategory, SubmissionPackage, NotificationItem,
-<<<<<<< HEAD
-  RejectionReasonCode, TrancheStatus, DiscussionThread, DiscussionTargetType
-=======
   RejectionReasonCode, TrancheStatus, DiscussionThread, DiscussionTargetType,
   TeamMember, StaffRole, StaffWorkspace, EmailMessage, EmailCategory, EmailPreferences, EmailServerStatus, SLARulesConfig
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 } from '../types';
 import { 
   DEMO_USERS, INITIAL_GRANTS, INITIAL_TRANCHES, INITIAL_MILESTONES, 
   INITIAL_BUDGET_CATEGORIES, INITIAL_DOCUMENTS, INITIAL_TRANSACTIONS, 
-<<<<<<< HEAD
-  INITIAL_SUBMISSIONS, INITIAL_NOTIFICATIONS, INITIAL_DISCUSSION_THREADS
-=======
   INITIAL_SUBMISSIONS, INITIAL_NOTIFICATIONS, INITIAL_DISCUSSION_THREADS,
   INITIAL_TEAM_MEMBERS, INITIAL_SENT_EMAILS, INITIAL_EMAIL_PREFERENCES, INITIAL_SLA_RULES,
   STAFF_ROLE_META
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
 } from '../data/mockData';
+import {
+  AuthApiError,
+  AuthResponse,
+  fetchAuthProfile,
+  loginAccount,
+  loginPlatformAdmin,
+  registerAccount,
+} from '../api/auth';
 
 export type CurrencyCode = 'USD' | 'FRW';
 
@@ -45,6 +45,20 @@ export interface InviteMemberPayload {
 interface AppContextType {
   currentUser: User;
   setCurrentUser: (user: User) => void;
+  accessToken: string | null;
+  isAuthenticated: boolean;
+  loginWithBackend: (input: {
+    email: string;
+    password: string;
+    isPlatformAdmin?: boolean;
+    rememberMe?: boolean;
+  }) => Promise<User>;
+  registerWithBackend: (input: {
+    name: string;
+    email: string;
+    password: string;
+  }) => Promise<User>;
+  logout: () => void;
   switchRole: (role: UserRole) => void;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
@@ -131,11 +145,42 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+const TOKEN_STORAGE_KEY = 'grantstack_access_token';
+const ADMIN_SESSION_KEY = 'grantstack_is_platform_admin';
+
+function readStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_STORAGE_KEY) ?? sessionStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+function readStoredAdminFlag(): boolean {
+  return (localStorage.getItem(ADMIN_SESSION_KEY) ?? sessionStorage.getItem(ADMIN_SESSION_KEY)) === 'true';
+}
+
+function mapBackendUser(auth: AuthResponse, isPlatformAdmin = false): User {
+  return {
+    id: auth.user.id,
+    name: auth.user.name,
+    email: auth.user.email,
+    role: isPlatformAdmin ? 'PLATFORM_ADMIN' : 'STARTUP_FOUNDER',
+    organizationId: '',
+    organizationName: isPlatformAdmin ? 'Platform Governance' : 'My Workspace',
+  };
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User>(() => {
     const saved = localStorage.getItem('grantstack_user');
-    return saved ? JSON.parse(saved) : DEMO_USERS.startup;
+    if (saved) {
+      try {
+        return JSON.parse(saved) as User;
+      } catch {
+        // Ignore malformed cached user
+      }
+    }
+    return DEMO_USERS.startup;
   });
+
+  const [accessToken, setAccessToken] = useState<string | null>(() => readStoredToken());
 
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     return localStorage.getItem('grantstack_theme') === 'dark';
@@ -236,7 +281,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshEmailServerStatus = async (): Promise<EmailServerStatus> => {
     try {
       const res = await fetch('/api/email/status');
-      if (!res.ok) throw new Error('Email status check failed');
+      if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('Email status check unavailable');
+      }
       const data = (await res.json()) as EmailServerStatus;
       setEmailServerStatus(data);
       return data;
@@ -287,6 +334,85 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [isDarkMode]);
 
   const toggleDarkMode = () => setIsDarkMode(prev => !prev);
+
+  const persistAuthSession = (
+    auth: AuthResponse,
+    options: { isPlatformAdmin?: boolean; rememberMe?: boolean } = {}
+  ): User => {
+    const isPlatformAdmin = Boolean(options.isPlatformAdmin);
+    const rememberMe = options.rememberMe ?? true;
+    const storage = rememberMe ? localStorage : sessionStorage;
+    const otherStorage = rememberMe ? sessionStorage : localStorage;
+
+    otherStorage.removeItem(TOKEN_STORAGE_KEY);
+    otherStorage.removeItem(ADMIN_SESSION_KEY);
+    storage.setItem(TOKEN_STORAGE_KEY, auth.accessToken);
+    storage.setItem(ADMIN_SESSION_KEY, String(isPlatformAdmin));
+
+    const mappedUser = mapBackendUser(auth, isPlatformAdmin);
+    setAccessToken(auth.accessToken);
+    setCurrentUser(mappedUser);
+    return mappedUser;
+  };
+
+  const logout = () => {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(ADMIN_SESSION_KEY);
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    localStorage.removeItem('grantstack_user');
+    setAccessToken(null);
+    setCurrentUser(DEMO_USERS.startup);
+  };
+
+  const loginWithBackend: AppContextType['loginWithBackend'] = async ({
+    email,
+    password,
+    isPlatformAdmin = false,
+    rememberMe = true,
+  }) => {
+    const auth = isPlatformAdmin
+      ? await loginPlatformAdmin({ email, password })
+      : await loginAccount({ email, password });
+
+    return persistAuthSession(auth, { isPlatformAdmin, rememberMe });
+  };
+
+  const registerWithBackend: AppContextType['registerWithBackend'] = async ({
+    name,
+    email,
+    password,
+  }) => {
+    const auth = await registerAccount({ name, email, password });
+    return persistAuthSession(auth, { isPlatformAdmin: false, rememberMe: true });
+  };
+
+  useEffect(() => {
+    const token = readStoredToken();
+    if (!token || readStoredAdminFlag()) return;
+
+    let cancelled = false;
+    fetchAuthProfile(token)
+      .then(({ user }) => {
+        if (cancelled) return;
+        setCurrentUser((prev) => ({
+          ...prev,
+          id: user.id,
+          name: user.name,
+          email: user.email,
+        }));
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (error instanceof AuthApiError && error.status === 401) {
+          logout();
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const switchRole = (role: UserRole) => {
     if (role === 'STARTUP_FOUNDER') setCurrentUser(DEMO_USERS.startup);
@@ -423,8 +549,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
-<<<<<<< HEAD
-=======
   const nowUtcLabel = () => {
     const iso = new Date().toISOString();
     return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
@@ -679,7 +803,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSlaRules(rules);
   };
 
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   const submitTranchePackage = (
     trancheId: string,
     transactionIds: string[],
@@ -726,8 +849,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? { ...tx, submissionStatus: 'SUBMITTED', isLocked: true }
       : tx
     ));
-<<<<<<< HEAD
-=======
 
     if (emailPreferences.trancheUpdates) {
       sendEmail({
@@ -747,7 +868,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       type: 'COMMENT',
       actionUrl: '/startup/tranches',
     });
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   };
 
   const reconcileDisbursement = (
@@ -867,19 +987,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? { ...thread, status: resolved ? 'RESOLVED' : 'OPEN' }
       : thread
     ));
-<<<<<<< HEAD
-  };
-
-  const markNotificationAsRead = (id: string) => {
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-=======
->>>>>>> 2ab21eadbd70bb8bdaefc9aad263ab3ea9c64ffe
   };
 
   return (
     <AppContext.Provider value={{
       currentUser,
       setCurrentUser,
+      accessToken,
+      isAuthenticated: Boolean(accessToken),
+      loginWithBackend,
+      registerWithBackend,
+      logout,
       switchRole,
       isDarkMode,
       toggleDarkMode,
