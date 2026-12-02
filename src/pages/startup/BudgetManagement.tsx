@@ -31,6 +31,11 @@ export const BudgetManagement: React.FC = () => {
   const handleAddCategory = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (!activeGrant) {
+      setToastMsg('An active grant is required before adding a budget category.');
+      return;
+    }
+
     const alloc = Number(allocated) || 0;
     addBudgetCategory({
       grantId: activeGrant.id,
@@ -74,6 +79,14 @@ export const BudgetManagement: React.FC = () => {
     setToastMsg(`Budget vs actuals CSV downloaded (${currency}).`);
     setTimeout(() => setToastMsg(null), 3000);
   };
+
+  if (!activeGrant) {
+    return (
+      <div className="rounded-xl border border-[#DDD8CC] bg-white p-8 text-center text-sm text-[#5A6275]">
+        No grant budget data is available yet.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">

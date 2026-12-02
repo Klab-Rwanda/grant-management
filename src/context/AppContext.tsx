@@ -1,17 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
-  User, UserRole, Grant, Tranche, Milestone, Transaction, 
+  User, Grant, Tranche, Milestone, Transaction,
   DocumentEvidence, BudgetCategory, SubmissionPackage, NotificationItem,
   RejectionReasonCode, TrancheStatus, DiscussionThread, DiscussionTargetType,
-  TeamMember, StaffRole, StaffWorkspace, EmailMessage, EmailCategory, EmailPreferences, EmailServerStatus, SLARulesConfig
+  TeamMember, EmailMessage, EmailCategory, EmailPreferences, EmailServerStatus, SLARulesConfig
 } from '../types';
-import { 
-  DEMO_USERS, INITIAL_GRANTS, INITIAL_TRANCHES, INITIAL_MILESTONES, 
-  INITIAL_BUDGET_CATEGORIES, INITIAL_DOCUMENTS, INITIAL_TRANSACTIONS, 
-  INITIAL_SUBMISSIONS, INITIAL_NOTIFICATIONS, INITIAL_DISCUSSION_THREADS,
-  INITIAL_TEAM_MEMBERS, INITIAL_SENT_EMAILS, INITIAL_EMAIL_PREFERENCES, INITIAL_SLA_RULES,
-  STAFF_ROLE_META
-} from '../data/mockData';
 import {
   AuthApiError,
   AuthResponse,
@@ -20,6 +13,12 @@ import {
   loginPlatformAdmin,
   registerAccount,
 } from '../api/auth';
+import {
+  acceptStartupInvitation,
+  getStartupWorkspace,
+  saveStartupWorkspace,
+} from '../api/startups';
+import type { StartupWorkspace } from '../api/startups';
 
 export type CurrencyCode = 'USD' | 'FRW';
 
@@ -32,14 +31,6 @@ export interface SendEmailPayload {
   category: EmailCategory;
   actionLink?: string;
   actionLabel?: string;
-}
-
-export interface InviteMemberPayload {
-  email: string;
-  name?: string;
-  role: StaffRole;
-  workspace: StaffWorkspace;
-  note?: string;
 }
 
 interface AppContextType {
@@ -58,8 +49,8 @@ interface AppContextType {
     email: string;
     password: string;
   }) => Promise<User>;
+  acceptStartupInvite: (inviteToken: string, userId?: string) => Promise<void>;
   logout: () => void;
-  switchRole: (role: UserRole) => void;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
   
@@ -72,8 +63,8 @@ interface AppContextType {
   
   // Grants & Tranches
   grants: Grant[];
-  activeGrant: Grant;
-  setActiveGrant: (grant: Grant) => void;
+  activeGrant: Grant | null;
+  setActiveGrant: (grant: Grant | null) => void;
   tranches: Tranche[];
   addTranche: (tranche: Tranche) => void;
   updateTrancheStatus: (trancheId: string, status: TrancheStatus, comments?: string) => void;
@@ -120,16 +111,8 @@ interface AppContextType {
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
 
-  // Staff / Team Directory & Invitations
-  teamMembers: TeamMember[];
-  inviteTeamMember: (payload: InviteMemberPayload) => { member: TeamMember; email: EmailMessage };
-  resendTeamInvite: (memberId: string) => EmailMessage | null;
-  acceptTeamInvite: (emailOrCode: string) => TeamMember | null;
-  updateTeamMemberRole: (memberId: string, role: StaffRole) => void;
-  toggleTeamMemberStatus: (memberId: string) => void;
-  removeTeamMember: (memberId: string) => void;
-
   // Email Outbox & Preferences
+  teamMembers: TeamMember[];
   sentEmails: EmailMessage[];
   sendEmail: (payload: SendEmailPayload) => EmailMessage;
   retryEmail: (emailId: string) => Promise<void>;
@@ -147,6 +130,29 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const TOKEN_STORAGE_KEY = 'grantstack_access_token';
 const ADMIN_SESSION_KEY = 'grantstack_is_platform_admin';
+const EMPTY_USER: User = {
+  id: '',
+  name: '',
+  email: '',
+  role: 'STARTUP_FOUNDER',
+  organizationId: '',
+  organizationName: '',
+};
+const DEFAULT_EMAIL_PREFERENCES: EmailPreferences = {
+  trancheUpdates: false,
+  slaEscalations: false,
+  evidenceReminders: false,
+  milestoneDeadlines: false,
+  inviteNotifications: false,
+  weeklyDigest: false,
+};
+const EMPTY_SLA_RULES: SLARulesConfig = {
+  stages: [],
+  changesReplyDays: 0,
+  milestoneReminderDays: 0,
+  offerResponseDays: 0,
+  channels: { email: false, inApp: false, sms: false, whatsApp: false },
+};
 
 function readStoredToken(): string | null {
   return localStorage.getItem(TOKEN_STORAGE_KEY) ?? sessionStorage.getItem(TOKEN_STORAGE_KEY);
@@ -157,18 +163,23 @@ function readStoredAdminFlag(): boolean {
 }
 
 function mapBackendUser(auth: AuthResponse, isPlatformAdmin = false): User {
+  const workspace = getStartupWorkspace(auth.user.id);
   return {
     id: auth.user.id,
     name: auth.user.name,
     email: auth.user.email,
     role: isPlatformAdmin ? 'PLATFORM_ADMIN' : 'STARTUP_FOUNDER',
-    organizationId: '',
-    organizationName: isPlatformAdmin ? 'Platform Governance' : 'My Workspace',
+    organizationId: isPlatformAdmin ? '' : workspace?.id ?? '',
+    organizationName: isPlatformAdmin
+      ? 'Platform Governance'
+      : workspace?.name ?? 'My Workspace',
   };
 }
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User>(() => {
+    if (!readStoredToken()) return EMPTY_USER;
+
     const saved = localStorage.getItem('grantstack_user');
     if (saved) {
       try {
@@ -177,7 +188,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Ignore malformed cached user
       }
     }
-    return DEMO_USERS.startup;
+    return EMPTY_USER;
   });
 
   const [accessToken, setAccessToken] = useState<string | null>(() => readStoredToken());
@@ -224,50 +235,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return isFRW ? `${formattedNum} FRW` : `$${formattedNum}`;
   };
 
-  const [grants, setGrants] = useState<Grant[]>(INITIAL_GRANTS);
-  const [activeGrant, setActiveGrant] = useState<Grant>(INITIAL_GRANTS[0]);
-  const [tranches, setTranches] = useState<Tranche[]>(INITIAL_TRANCHES);
-  const [transactions, setTransactions] = useState<Transaction[]>(INITIAL_TRANSACTIONS);
-  const [documents, setDocuments] = useState<DocumentEvidence[]>(INITIAL_DOCUMENTS);
-  const [milestones, setMilestones] = useState<Milestone[]>(INITIAL_MILESTONES);
-  const [budgetCategories, setBudgetCategories] = useState<BudgetCategory[]>(INITIAL_BUDGET_CATEGORIES);
-  const [submissions, setSubmissions] = useState<SubmissionPackage[]>(INITIAL_SUBMISSIONS);
-  const [discussionThreads, setDiscussionThreads] = useState<DiscussionThread[]>(INITIAL_DISCUSSION_THREADS);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [grants, setGrants] = useState<Grant[]>([]);
+  const [activeGrant, setActiveGrant] = useState<Grant | null>(null);
+  const [tranches, setTranches] = useState<Tranche[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [documents, setDocuments] = useState<DocumentEvidence[]>([]);
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [budgetCategories, setBudgetCategories] = useState<BudgetCategory[]>([]);
+  const [submissions, setSubmissions] = useState<SubmissionPackage[]>([]);
+  const [discussionThreads, setDiscussionThreads] = useState<DiscussionThread[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => {
-    try {
-      const saved = localStorage.getItem('grantstack_team');
-      return saved ? JSON.parse(saved) : INITIAL_TEAM_MEMBERS;
-    } catch {
-      return INITIAL_TEAM_MEMBERS;
-    }
-  });
-
-  const [sentEmails, setSentEmails] = useState<EmailMessage[]>(() => {
-    try {
-      const saved = localStorage.getItem('grantstack_emails');
-      return saved ? JSON.parse(saved) : INITIAL_SENT_EMAILS;
-    } catch {
-      return INITIAL_SENT_EMAILS;
-    }
-  });
+  const teamMembers: TeamMember[] = [];
+  const [sentEmails, setSentEmails] = useState<EmailMessage[]>([]);
 
   const [emailPreferences, setEmailPreferences] = useState<EmailPreferences>(() => {
     try {
       const saved = localStorage.getItem('grantstack_email_prefs');
-      return saved ? JSON.parse(saved) : INITIAL_EMAIL_PREFERENCES;
+      return saved ? JSON.parse(saved) : DEFAULT_EMAIL_PREFERENCES;
     } catch {
-      return INITIAL_EMAIL_PREFERENCES;
+      return DEFAULT_EMAIL_PREFERENCES;
     }
   });
 
   const [slaRules, setSlaRules] = useState<SLARulesConfig>(() => {
     try {
       const saved = localStorage.getItem('grantstack_sla_rules');
-      return saved ? JSON.parse(saved) : INITIAL_SLA_RULES;
+      return saved ? JSON.parse(saved) : EMPTY_SLA_RULES;
     } catch {
-      return INITIAL_SLA_RULES;
+      return EMPTY_SLA_RULES;
     }
   });
 
@@ -304,8 +300,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('grantstack_team', JSON.stringify(teamMembers));
-  }, [teamMembers]);
+    localStorage.removeItem('grantstack_team');
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('grantstack_emails', JSON.stringify(sentEmails));
@@ -362,7 +358,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     localStorage.removeItem('grantstack_user');
     setAccessToken(null);
-    setCurrentUser(DEMO_USERS.startup);
+    setCurrentUser(EMPTY_USER);
   };
 
   const loginWithBackend: AppContextType['loginWithBackend'] = async ({
@@ -387,6 +383,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return persistAuthSession(auth, { isPlatformAdmin: false, rememberMe: true });
   };
 
+  const acceptStartupInvite: AppContextType['acceptStartupInvite'] = async (inviteToken, userId) => {
+    const token = readStoredToken();
+    if (!token) {
+      throw new AuthApiError('Sign in before accepting a workspace invitation.', 401);
+    }
+
+    const accepted = await acceptStartupInvitation(token, inviteToken);
+    const workspace: StartupWorkspace = {
+      id: accepted.startupId,
+      name: 'Startup workspace',
+      slug: '',
+    };
+    saveStartupWorkspace(userId ?? currentUser.id, workspace);
+    setCurrentUser((user) => ({
+      ...user,
+      organizationId: workspace.id,
+      organizationName: workspace.name,
+    }));
+  };
+
   useEffect(() => {
     const token = readStoredToken();
     if (!token || readStoredAdminFlag()) return;
@@ -395,12 +411,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     fetchAuthProfile(token)
       .then(({ user }) => {
         if (cancelled) return;
-        setCurrentUser((prev) => ({
-          ...prev,
-          id: user.id,
-          name: user.name,
-          email: user.email,
-        }));
+        setCurrentUser(mapBackendUser(
+          { user, accessToken: token },
+          readStoredAdminFlag()
+        ));
       })
       .catch((error) => {
         if (cancelled) return;
@@ -413,12 +427,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cancelled = true;
     };
   }, []);
-
-  const switchRole = (role: UserRole) => {
-    if (role === 'STARTUP_FOUNDER') setCurrentUser(DEMO_USERS.startup);
-    else if (role === 'INSTITUTION_OFFICER') setCurrentUser(DEMO_USERS.institution);
-    else setCurrentUser(DEMO_USERS.admin);
-  };
 
   const addTranche = (newTranche: Tranche) => {
     setTranches(prev => [...prev, newTranche]);
@@ -670,131 +678,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await dispatchToEmailServer(target);
   };
 
-  const inviteTeamMember = (payload: InviteMemberPayload): { member: TeamMember; email: EmailMessage } => {
-    const meta = STAFF_ROLE_META[payload.role];
-    const cleanEmail = payload.email.trim().toLowerCase();
-    const derivedName = payload.name?.trim() || cleanEmail.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    const inviteCode = `GRANT-2026-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    const timestamp = nowUtcLabel();
-
-    const newMember: TeamMember = {
-      id: `tm-${Date.now()}`,
-      name: derivedName,
-      email: cleanEmail,
-      role: payload.role,
-      roleLabel: meta.label,
-      workspace: payload.workspace || meta.workspace,
-      status: 'INVITED',
-      joined: 'Invited just now',
-      permissions: meta.permissions,
-      inviteCode,
-      lastEmailedAt: timestamp,
-    };
-
-    setTeamMembers(prev => {
-      const existingIdx = prev.findIndex(m => m.email.toLowerCase() === cleanEmail);
-      if (existingIdx >= 0) {
-        const copy = [...prev];
-        copy[existingIdx] = { ...copy[existingIdx], role: payload.role, roleLabel: meta.label, permissions: meta.permissions, inviteCode, lastEmailedAt: timestamp };
-        return copy;
-      }
-      return [newMember, ...prev];
-    });
-
-    const orgLabel = (payload.workspace || meta.workspace) === 'INSTITUTION' ? 'Riverbend Innovation Trust' : 'Tembo Agritech Ltd';
-    const emailMsg = sendEmail({
-      to: cleanEmail,
-      toName: derivedName,
-      subject: `Invitation to ${orgLabel} workspace on Grant Ledger (${meta.label})`,
-      body: `Hello ${derivedName},\n\n${currentUser.name} invited you to join ${orgLabel} as ${meta.label} on Grant Ledger.\n\nInvitation Code: ${inviteCode}\nPermissions Scope: ${meta.permissions}${payload.note?.trim() ? `\n\nMessage from ${currentUser.name}:\n"${payload.note.trim()}"` : ''}\n\nClick the button below to accept your invitation and set your password.`,
-      category: 'INVITATION',
-      actionLink: `/auth/register?code=${encodeURIComponent(inviteCode)}&email=${encodeURIComponent(cleanEmail)}`,
-      actionLabel: 'Accept Workspace Invitation',
-    });
-
-    addNotification({
-      title: 'Team Invitation Sent',
-      message: `Invitation email dispatched to ${derivedName} (${cleanEmail}) as ${meta.label}.`,
-      type: 'COMMENT',
-      actionUrl: '/startup/team',
-    });
-
-    return { member: newMember, email: emailMsg };
-  };
-
-  const resendTeamInvite = (memberId: string): EmailMessage | null => {
-    const member = teamMembers.find(m => m.id === memberId);
-    if (!member) return null;
-
-    const code = member.inviteCode || `GRANT-2026-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    const timestamp = nowUtcLabel();
-
-    setTeamMembers(prev => prev.map(m => m.id === memberId ? { ...m, inviteCode: code, lastEmailedAt: timestamp } : m));
-
-    const orgLabel = member.workspace === 'INSTITUTION' ? 'Riverbend Innovation Trust' : 'Tembo Agritech Ltd';
-    return sendEmail({
-      to: member.email,
-      toName: member.name,
-      subject: `Reminder: Your invitation to ${orgLabel} on Grant Ledger`,
-      body: `Hello ${member.name},\n\nThis is a reminder that your workspace invitation to ${orgLabel} (${member.roleLabel}) is waiting.\n\nInvitation Code: ${code}\n\nOpen the registration link below to complete setup.`,
-      category: 'INVITATION',
-      actionLink: `/auth/register?code=${encodeURIComponent(code)}&email=${encodeURIComponent(member.email)}`,
-      actionLabel: 'Complete Account Setup',
-    });
-  };
-
-  const acceptTeamInvite = (emailOrCode: string): TeamMember | null => {
-    const query = emailOrCode.trim().toLowerCase();
-    let acceptedMember: TeamMember | null = null;
-    const todayLabel = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-    setTeamMembers(prev => prev.map(m => {
-      if (m.email.toLowerCase() === query || (m.inviteCode && m.inviteCode.toLowerCase() === query) || m.id === emailOrCode) {
-        acceptedMember = { ...m, status: 'ACTIVE', joined: todayLabel };
-        return acceptedMember;
-      }
-      return m;
-    }));
-
-    if (acceptedMember) {
-      const m = acceptedMember as TeamMember;
-      sendEmail({
-        to: m.email,
-        toName: m.name,
-        subject: `Welcome to Grant Ledger — Your ${m.roleLabel} access is active`,
-        body: `Hello ${m.name},\n\nYour workspace account is now active with role ${m.roleLabel}.\nPermissions: ${m.permissions}`,
-        category: 'SYSTEM',
-        actionLink: m.workspace === 'INSTITUTION' ? '/institution/dashboard' : '/startup/dashboard',
-        actionLabel: 'Open Workspace',
-      });
-    }
-    return acceptedMember;
-  };
-
-  const updateTeamMemberRole = (memberId: string, role: StaffRole) => {
-    const meta = STAFF_ROLE_META[role];
-    setTeamMembers(prev => prev.map(m => m.id === memberId ? {
-      ...m,
-      role,
-      roleLabel: meta.label,
-      permissions: meta.permissions,
-    } : m));
-  };
-
-  const toggleTeamMemberStatus = (memberId: string) => {
-    setTeamMembers(prev => prev.map(m => {
-      if (m.id !== memberId) return m;
-      if (m.status === 'INVITED') {
-        return { ...m, status: 'ACTIVE', joined: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) };
-      }
-      return { ...m, status: m.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' };
-    }));
-  };
-
-  const removeTeamMember = (memberId: string) => {
-    setTeamMembers(prev => prev.filter(m => m.id !== memberId));
-  };
-
   const updateEmailPreferences = (prefs: EmailPreferences) => {
     setEmailPreferences(prefs);
   };
@@ -810,6 +693,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     signedAt: string,
     validationRef: string
   ) => {
+    if (!activeGrant) {
+      throw new Error('Select an active grant before submitting a tranche package.');
+    }
+
     const targetTransactions = transactions.filter(t => transactionIds.includes(t.id));
     const totalClaimed = targetTransactions.reduce((acc, curr) => acc + (curr.debit || 0), 0);
 
@@ -878,6 +765,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     _exchangeRate: number, 
     bankProofUrl: string
   ) => {
+    if (!activeGrant) {
+      throw new Error('Select an active grant before reconciling a disbursement.');
+    }
+
     setTranches(prev => prev.map(t => {
       if (t.id === trancheId) {
         return {
@@ -885,7 +776,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           status: 'DISBURSED_AND_RECONCILED',
           paymentReference: paymentRef,
           disbursedDate: transferDate,
-          bankProofUrl: bankProofUrl || 'https://sample-proof.org/wire.pdf',
+          bankProofUrl,
           reviewerComments: `Disbursement reconciled externally. Reference #${paymentRef}`
         };
       }
@@ -997,8 +888,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isAuthenticated: Boolean(accessToken),
       loginWithBackend,
       registerWithBackend,
+      acceptStartupInvite,
       logout,
-      switchRole,
       isDarkMode,
       toggleDarkMode,
       currency,
@@ -1035,12 +926,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       markNotificationAsRead,
       markAllNotificationsAsRead,
       teamMembers,
-      inviteTeamMember,
-      resendTeamInvite,
-      acceptTeamInvite,
-      updateTeamMemberRole,
-      toggleTeamMemberStatus,
-      removeTeamMember,
       sentEmails,
       sendEmail,
       retryEmail,

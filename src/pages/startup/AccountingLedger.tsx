@@ -50,6 +50,10 @@ export const AccountingLedger: React.FC = () => {
 
   const handleCreateTransaction = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeGrant) {
+      throw new Error('Cannot create a ledger entry without an active grant.');
+    }
+
     addTransaction({
       date,
       description: desc,
@@ -83,6 +87,14 @@ export const AccountingLedger: React.FC = () => {
     link.click();
     document.body.removeChild(link);
   };
+
+  if (!activeGrant) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+        No grant data is available yet.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

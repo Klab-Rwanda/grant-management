@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -16,7 +16,6 @@ import {
   FolderKanban,
   Sliders,
   LogOut,
-  ChevronDown,
   Activity,
   Award,
   Flame,
@@ -24,7 +23,6 @@ import {
   CheckSquare
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { UserRole } from '../../types';
 
 interface NavItem {
   label: string;
@@ -39,13 +37,19 @@ interface NavGroup {
 }
 
 export const Sidebar: React.FC = () => {
-  const { currentUser, switchRole, logout, notifications } = useApp();
+  const { currentUser, logout, notifications } = useApp();
   const navigate = useNavigate();
-  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
 
   const isAdmin = currentUser.role === 'PLATFORM_ADMIN';
   const unreadNotifications = notifications.filter((n) => !n.read).length;
   const notifBadge = unreadNotifications > 0 ? String(unreadNotifications) : undefined;
+  const workspaceInitials = currentUser.organizationName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
 
   // Navigation matching DS-1 & mockups (A-01, A-02, A-03, A-04, B-01, X-01)
   const startupNav: NavGroup[] = [
@@ -65,9 +69,9 @@ export const Sidebar: React.FC = () => {
       { label: 'Activity log', path: '/startup/activity-log', icon: Activity }
     ]},
     { section: 'GRANTS', items: [
-      { label: 'My grants', path: '/startup/grants', badge: '1 new', icon: Award },
+      { label: 'My grants', path: '/startup/grants', icon: Award },
       { label: 'Grant offer', path: '/startup/grant-offer', icon: FileText },
-      { label: 'Tranche workspace', path: '/startup/tranches', badge: '3', icon: Layers },
+      { label: 'Tranche workspace', path: '/startup/tranches', icon: Layers },
       { label: 'Evidence vault', path: '/startup/evidence', icon: ShieldCheck }
     ]},
     { section: 'WORKSPACE', items: [
@@ -84,8 +88,8 @@ export const Sidebar: React.FC = () => {
       { label: 'Portfolio', path: '/institution/startups', icon: Briefcase },
     ]},
     { section: 'REVIEWS', items: [
-      { label: 'Review queue', path: '/institution/reviews', badge: '6', icon: CheckSquare },
-      { label: 'Reconciliation', path: '/institution/reconciliation', badge: '1', icon: Banknote },
+      { label: 'Review queue', path: '/institution/reviews', icon: CheckSquare },
+      { label: 'Reconciliation', path: '/institution/reconciliation', icon: Banknote },
     ]},
     { section: 'SETTINGS', items: [
       { label: 'SLA rules', path: '/institution/sla-rules', icon: Sliders },
@@ -105,14 +109,6 @@ export const Sidebar: React.FC = () => {
   ];
 
   const currentNav = isAdmin ? adminNav : currentUser.role === 'INSTITUTION_OFFICER' ? institutionNav : startupNav;
-
-  const handleRoleSwitch = (newRole: UserRole) => {
-    switchRole(newRole);
-    setRoleDropdownOpen(false);
-    if (newRole === 'STARTUP_FOUNDER') navigate('/startup/dashboard');
-    else if (newRole === 'INSTITUTION_OFFICER') navigate('/institution/dashboard');
-    else navigate('/admin/dashboard');
-  };
 
   return (
     <aside className={`w-64 border-r flex flex-col h-screen fixed left-0 top-0 z-30 select-none ${
@@ -138,18 +134,17 @@ export const Sidebar: React.FC = () => {
 
       {/* Workspace Switcher Pill */}
       <div className={`p-3 border-b ${isAdmin ? 'border-[#223150]' : 'border-[#DDD8CC]'}`}>
-        <button
-          onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
-          className={`w-full flex items-center gap-2 p-2 rounded-md border text-left text-xs transition ${
-            isAdmin 
-              ? 'bg-[#223150] border-[#2E4268] text-white hover:bg-[#283b5e]' 
-              : 'bg-white border-[#DDD8CC] text-[#16213A] hover:border-[#8C8573]'
+        <div
+          className={`w-full flex items-center gap-2 p-2 rounded-md border text-left text-xs ${
+            isAdmin
+              ? 'bg-[#223150] border-[#2E4268] text-white'
+              : 'bg-white border-[#DDD8CC] text-[#16213A]'
           }`}
         >
           <div className={`w-7 h-7 rounded flex items-center justify-center font-semibold text-[11px] shrink-0 ${
             isAdmin ? 'bg-[#3E4A63] text-white' : 'bg-[#E5EEF9] text-[#1E4E8C]'
           }`}>
-            {isAdmin ? 'PL' : currentUser.role === 'INSTITUTION_OFFICER' ? 'RI' : 'TA'}
+            {isAdmin ? 'PL' : workspaceInitials || 'WS'}
           </div>
           <div className="min-w-0 flex-1">
             <div className="font-semibold text-xs truncate">
@@ -159,34 +154,7 @@ export const Sidebar: React.FC = () => {
               {isAdmin ? 'Ecosystem Admin' : currentUser.role === 'INSTITUTION_OFFICER' ? 'Institution workspace' : 'Startup workspace'}
             </div>
           </div>
-          <ChevronDown className="w-3.5 h-3.5 opacity-60 shrink-0" />
-        </button>
-
-        {roleDropdownOpen && (
-          <div className="mt-1.5 bg-white border border-[#DDD8CC] rounded-lg shadow-lg py-1 text-xs text-[#16213A] z-50">
-            <button
-              onClick={() => handleRoleSwitch('STARTUP_FOUNDER')}
-              className="w-full text-left px-3 py-2 hover:bg-[#F1EEE7] flex flex-col"
-            >
-              <span className="font-semibold">Tembo Agritech Ltd</span>
-              <span className="text-[10px] text-[#5A6275]">Startup workspace</span>
-            </button>
-            <button
-              onClick={() => handleRoleSwitch('INSTITUTION_OFFICER')}
-              className="w-full text-left px-3 py-2 hover:bg-[#F1EEE7] flex flex-col border-t border-[#DDD8CC]"
-            >
-              <span className="font-semibold">Riverbend Innovation Trust</span>
-              <span className="text-[10px] text-[#5A6275]">Institution workspace</span>
-            </button>
-            <button
-              onClick={() => handleRoleSwitch('PLATFORM_ADMIN')}
-              className="w-full text-left px-3 py-2 hover:bg-[#F1EEE7] flex flex-col border-t border-[#DDD8CC]"
-            >
-              <span className="font-semibold">Platform Governance</span>
-              <span className="text-[10px] text-[#5A6275]">Ecosystem Admin</span>
-            </button>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Navigation Sections */}

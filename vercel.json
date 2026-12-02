@@ -12,6 +12,18 @@
       "destination": "https://grant-management-bn.onrender.com/api/platform/auth/:path*"
     },
     {
+      "source": "/api/platform/:path*",
+      "destination": "https://grant-management-bn.onrender.com/api/platform/:path*"
+    },
+    {
+      "source": "/api/startups/:path*",
+      "destination": "https://grant-management-bn.onrender.com/api/startups/:path*"
+    },
+    {
+      "source": "/api/invitations/:path*",
+      "destination": "https://grant-management-bn.onrender.com/api/invitations/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

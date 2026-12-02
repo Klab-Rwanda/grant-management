@@ -1,14 +1,25 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { useApp } from '../../context/AppContext';
 
 interface AppLayoutProps {
   title?: string;
   breadcrumbs?: string[];
+  platformAdminOnly?: boolean;
 }
 
-export const AppLayout: React.FC<AppLayoutProps> = ({ title, breadcrumbs }) => {
+export const AppLayout: React.FC<AppLayoutProps> = ({ title, breadcrumbs, platformAdminOnly = false }) => {
+  const { isAuthenticated, currentUser } = useApp();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/auth/login" replace />;
+  }
+  if (platformAdminOnly && currentUser.role !== 'PLATFORM_ADMIN') {
+    return <Navigate to="/startup/team" replace />;
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col antialiased text-slate-900 dark:text-slate-100">
       <Sidebar />
