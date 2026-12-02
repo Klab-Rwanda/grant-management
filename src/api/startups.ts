@@ -23,10 +23,12 @@ export interface StartupInvitation {
   inviteToken?: string;
 }
 
-export interface AcceptedStartupInvitation {
+export interface AcceptedWorkspaceInvitation {
   message: string;
-  startupId: string;
-  role: StartupInviteRole;
+  workspaceModel: 'Startup' | 'Institution';
+  startupId?: string;
+  institutionId?: string;
+  role: string;
 }
 
 export class StartupApiError extends Error {
@@ -98,10 +100,10 @@ export function createStartupInvitation(
   );
 }
 
-export function acceptStartupInvitation(
+export function acceptWorkspaceInvitation(
   accessToken: string,
   inviteToken: string
-): Promise<AcceptedStartupInvitation> {
+): Promise<AcceptedWorkspaceInvitation> {
   return requestJson('/api/invitations/accept', accessToken, { inviteToken });
 }
 

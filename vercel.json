@@ -20,6 +20,10 @@
       "destination": "https://grant-management-bn.onrender.com/api/startups/:path*"
     },
     {
+      "source": "/api/institutions/:path*",
+      "destination": "https://grant-management-bn.onrender.com/api/institutions/:path*"
+    },
+    {
       "source": "/api/invitations/:path*",
       "destination": "https://grant-management-bn.onrender.com/api/invitations/:path*"
     },

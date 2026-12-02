@@ -5,6 +5,8 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  workspaceType?: 'STARTUP' | 'INSTITUTION' | 'PLATFORM';
+  workspaceRole?: string;
   avatar?: string;
   organizationId: string;
   organizationName: string;

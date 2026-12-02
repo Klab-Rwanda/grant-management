@@ -20,7 +20,7 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteToken = searchParams.get('inviteToken');
-  const { loginWithBackend, acceptStartupInvite } = useApp();
+  const { loginWithBackend, acceptWorkspaceInvite } = useApp();
 
   const [email, setEmail] = useState(() => searchParams.get('email') || '');
   const [password, setPassword] = useState('');
@@ -49,12 +49,18 @@ export const LoginPage: React.FC = () => {
         isPlatformAdmin,
         rememberMe,
       });
-      if (inviteToken) {
-        await acceptStartupInvite(inviteToken, user.id);
-      }
-      navigate(isPlatformAdmin ? '/admin/tenants' : '/startup/dashboard');
+      const workspaceType = inviteToken
+        ? await acceptWorkspaceInvite(inviteToken, user.id)
+        : user.workspaceType;
+      navigate(
+        isPlatformAdmin
+          ? '/admin/tenants'
+          : workspaceType === 'INSTITUTION'
+            ? '/institution/dashboard'
+            : '/startup/dashboard'
+      );
     } catch (err) {
-      if (err instanceof AuthApiError || err instanceof StartupApiError) {
+      if (err instanceof Error) {
         setError(err.message);
       } else {
         setError('Unable to sign in right now. Please try again.');
@@ -224,7 +230,7 @@ export const LoginPage: React.FC = () => {
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { registerWithBackend, acceptStartupInvite } = useApp();
+  const { registerWithBackend, acceptWorkspaceInvite } = useApp();
   const inviteToken = searchParams.get('inviteToken');
 
   const [fullName, setFullName] = useState('');
@@ -286,15 +292,17 @@ export const RegisterPage: React.FC = () => {
         email: trimmedEmail,
         password,
       });
-      if (inviteToken) {
-        await acceptStartupInvite(inviteToken, user.id);
-      }
-      navigate('/startup/dashboard');
+      const workspaceType = inviteToken
+        ? await acceptWorkspaceInvite(inviteToken, user.id)
+        : user.workspaceType;
+      navigate(workspaceType === 'INSTITUTION' ? '/institution/dashboard' : '/startup/dashboard');
     } catch (err) {
       if (err instanceof StartupApiError) {
         setError(`Your account was created, but the invitation could not be accepted: ${err.message}`);
       } else if (err instanceof AuthApiError) {
         setError(err.message);
+      } else if (err instanceof Error) {
+        setError(`Your account was created, but the invitation could not be accepted: ${err.message}`);
       } else {
         setError('Unable to create your account right now. Please try again.');
       }

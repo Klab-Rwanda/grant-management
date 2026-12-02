@@ -17,6 +17,14 @@ export interface ProvisionedInstitution {
   status: InstitutionStatus;
 }
 
+export interface InstitutionManagerInvitation {
+  id: string;
+  email: string;
+  role: 'grant_program_manager';
+  expiresAt: string;
+  inviteToken: string;
+}
+
 export interface PlatformAuditEvent {
   _id: string;
   actor: string | null;
@@ -121,6 +129,21 @@ export function provisionInstitution(
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+export function inviteInitialInstitutionManager(
+  accessToken: string,
+  institutionId: string,
+  email: string
+): Promise<InstitutionManagerInvitation> {
+  return requestJson(
+    `/api/platform/institutions/${encodeURIComponent(institutionId)}/invitations`,
+    accessToken,
+    {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }
+  );
 }
 
 export function updateInstitutionStatus(

@@ -23,6 +23,7 @@ import {
   CheckSquare
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getStartupWorkspace } from '../../api/startups';
 
 interface NavItem {
   label: string;
@@ -37,7 +38,13 @@ interface NavGroup {
 }
 
 export const Sidebar: React.FC = () => {
-  const { currentUser, logout, notifications } = useApp();
+  const {
+    currentUser,
+    logout,
+    notifications,
+    institutionMemberships,
+    switchWorkspace,
+  } = useApp();
   const navigate = useNavigate();
 
   const isAdmin = currentUser.role === 'PLATFORM_ADMIN';
@@ -60,19 +67,23 @@ export const Sidebar: React.FC = () => {
       { label: 'Chart of accounts', path: '/startup/chart-of-accounts', icon: BookOpen },
       { label: 'Journal entries', path: '/startup/journal', icon: FileText },
       { label: 'General ledger', path: '/startup/ledger', icon: BookOpen },
+      { label: 'Expenses', path: '/startup/expenses', icon: Banknote },
       { label: 'Reports', path: '/startup/reports', icon: FileText },
       { label: 'Burn & runway', path: '/startup/burn-runway', icon: Flame },
       { label: 'Budget vs actuals', path: '/startup/budgets', icon: PieChart },
       { label: 'Bank import', path: '/startup/bank-import', icon: Banknote },
     ]},
     { section: 'OPERATIONS', items: [
-      { label: 'Activity log', path: '/startup/activity-log', icon: Activity }
+      { label: 'Activity log', path: '/startup/activity-log', icon: Activity },
+      { label: 'Team tasks', path: '/startup/tasks', icon: CheckSquare }
     ]},
     { section: 'GRANTS', items: [
       { label: 'My grants', path: '/startup/grants', icon: Award },
       { label: 'Grant offer', path: '/startup/grant-offer', icon: FileText },
       { label: 'Tranche workspace', path: '/startup/tranches', icon: Layers },
-      { label: 'Evidence vault', path: '/startup/evidence', icon: ShieldCheck }
+      { label: 'Evidence vault', path: '/startup/evidence', icon: ShieldCheck },
+      { label: 'Milestones', path: '/startup/milestones', icon: CheckCircle2 },
+      { label: 'Submissions', path: '/startup/submissions', icon: Send }
     ]},
     { section: 'WORKSPACE', items: [
       { label: 'Notifications & emails', path: '/startup/notifications', badge: notifBadge, icon: Bell },
@@ -83,12 +94,18 @@ export const Sidebar: React.FC = () => {
   ];
 
   const institutionNav: NavGroup[] = [
+    { section: '', items: [
+      { label: 'Dashboard', path: '/institution/dashboard', icon: LayoutDashboard }
+    ]},
     { section: 'PROGRAMS', items: [
       { label: 'Programs', path: '/institution/programs', icon: FolderKanban },
+      { label: 'Create program', path: '/institution/programs/new', icon: FileText },
+      { label: 'Grant setup', path: '/institution/programs/setup-grant', icon: Award },
       { label: 'Portfolio', path: '/institution/startups', icon: Briefcase },
     ]},
     { section: 'REVIEWS', items: [
       { label: 'Review queue', path: '/institution/reviews', icon: CheckSquare },
+      { label: 'Approvals', path: '/institution/approvals', icon: CheckCircle2 },
       { label: 'Reconciliation', path: '/institution/reconciliation', icon: Banknote },
     ]},
     { section: 'SETTINGS', items: [
@@ -108,7 +125,26 @@ export const Sidebar: React.FC = () => {
     ]}
   ];
 
-  const currentNav = isAdmin ? adminNav : currentUser.role === 'INSTITUTION_OFFICER' ? institutionNav : startupNav;
+  const isInstitution = currentUser.workspaceType === 'INSTITUTION' ||
+    currentUser.role === 'INSTITUTION_OFFICER';
+  const startupWorkspace = getStartupWorkspace(currentUser.id);
+  const institutionWorkspaces = institutionMemberships.flatMap((membership) => {
+    const institution = membership.institution;
+    return typeof institution === 'string'
+      ? []
+      : [{ id: institution._id, name: institution.name }];
+  });
+  const workspaceOptions = [
+    ...(startupWorkspace
+      ? [{ id: startupWorkspace.id, name: startupWorkspace.name, type: 'STARTUP' as const }]
+      : []),
+    ...institutionWorkspaces.map((institution) => ({
+      id: institution.id,
+      name: institution.name,
+      type: 'INSTITUTION' as const,
+    })),
+  ];
+  const currentNav = isAdmin ? adminNav : isInstitution ? institutionNav : startupNav;
 
   return (
     <aside className={`w-64 border-r flex flex-col h-screen fixed left-0 top-0 z-30 select-none ${
@@ -151,10 +187,32 @@ export const Sidebar: React.FC = () => {
               {isAdmin ? 'Platform governance' : currentUser.organizationName}
             </div>
             <div className="text-[10px] opacity-75 truncate">
-              {isAdmin ? 'Ecosystem Admin' : currentUser.role === 'INSTITUTION_OFFICER' ? 'Institution workspace' : 'Startup workspace'}
+              {isAdmin ? 'Ecosystem Admin' : isInstitution ? 'Institution workspace' : 'Startup workspace'}
             </div>
           </div>
         </div>
+        {!isAdmin && workspaceOptions.length > 1 && (
+          <label className="mt-2 block">
+            <span className="sr-only">Switch workspace</span>
+            <select
+              aria-label="Switch workspace"
+              value={`${currentUser.workspaceType}:${currentUser.organizationId}`}
+              onChange={(event) => {
+                const option = workspaceOptions.find(
+                  (item) => `${item.type}:${item.id}` === event.target.value
+                );
+                if (option) switchWorkspace(option.type, option.id);
+              }}
+              className="w-full rounded border border-[#DDD8CC] bg-white px-2 py-1.5 text-[11px] text-[#16213A]"
+            >
+              {workspaceOptions.map((workspace) => (
+                <option key={`${workspace.type}:${workspace.id}`} value={`${workspace.type}:${workspace.id}`}>
+                  {workspace.type === 'STARTUP' ? 'Startup: ' : 'Institution: '}{workspace.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       {/* Navigation Sections */}
