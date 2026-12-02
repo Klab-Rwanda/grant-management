@@ -10,7 +10,7 @@ import { useApp } from '../../context/AppContext';
 
 export const OnboardingWizard: React.FC = () => {
   const navigate = useNavigate();
-  const { accessToken, currentUser, setCurrentUser } = useApp();
+  const { accessToken, currentUser, switchWorkspace } = useApp();
   const [name, setName] = useState('');
   const [legalName, setLegalName] = useState('');
   const [slug, setSlug] = useState('');
@@ -47,11 +47,7 @@ export const OnboardingWizard: React.FC = () => {
         sector: sector.trim() || undefined,
       });
       saveStartupWorkspace(currentUser.id, startup);
-      setCurrentUser({
-        ...currentUser,
-        organizationId: startup.id,
-        organizationName: startup.name,
-      });
+      switchWorkspace('STARTUP', startup.id);
       navigate('/startup/team');
     } catch (requestError) {
       setError(

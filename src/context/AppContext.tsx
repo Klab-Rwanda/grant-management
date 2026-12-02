@@ -14,11 +14,15 @@ import {
   registerAccount,
 } from '../api/auth';
 import {
-  acceptStartupInvitation,
+  acceptWorkspaceInvitation,
   getStartupWorkspace,
   saveStartupWorkspace,
 } from '../api/startups';
 import type { StartupWorkspace } from '../api/startups';
+import {
+  listMyInstitutionMemberships,
+} from '../api/workflows';
+import type { InstitutionMembership } from '../api/workflows';
 
 export type CurrencyCode = 'USD' | 'FRW';
 
@@ -49,7 +53,11 @@ interface AppContextType {
     email: string;
     password: string;
   }) => Promise<User>;
-  acceptStartupInvite: (inviteToken: string, userId?: string) => Promise<void>;
+  acceptWorkspaceInvite: (inviteToken: string, userId?: string) => Promise<'STARTUP' | 'INSTITUTION'>;
+  institutionMemberships: InstitutionMembership[];
+  workspaceError: string | null;
+  refreshInstitutionMemberships: () => Promise<void>;
+  switchWorkspace: (type: 'STARTUP' | 'INSTITUTION', workspaceId: string) => void;
   logout: () => void;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
@@ -130,6 +138,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const TOKEN_STORAGE_KEY = 'grantstack_access_token';
 const ADMIN_SESSION_KEY = 'grantstack_is_platform_admin';
+const WORKSPACE_SELECTION_PREFIX = 'grantstack_workspace_selection_';
 const EMPTY_USER: User = {
   id: '',
   name: '',
@@ -162,6 +171,87 @@ function readStoredAdminFlag(): boolean {
   return (localStorage.getItem(ADMIN_SESSION_KEY) ?? sessionStorage.getItem(ADMIN_SESSION_KEY)) === 'true';
 }
 
+function readWorkspaceSelection(userId: string): { type: 'STARTUP' | 'INSTITUTION'; id: string } | null {
+  try {
+    const saved = localStorage.getItem(`${WORKSPACE_SELECTION_PREFIX}${userId}`);
+    if (!saved) return null;
+    const value: unknown = JSON.parse(saved);
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      'type' in value &&
+      (value.type === 'STARTUP' || value.type === 'INSTITUTION') &&
+      'id' in value &&
+      typeof value.id === 'string'
+    ) {
+      return { type: value.type, id: value.id };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function saveWorkspaceSelection(userId: string, type: 'STARTUP' | 'INSTITUTION', id: string): void {
+  localStorage.setItem(`${WORKSPACE_SELECTION_PREFIX}${userId}`, JSON.stringify({ type, id }));
+}
+
+function resolveUserWorkspace(user: User, memberships: InstitutionMembership[]): User {
+  const savedSelection = readWorkspaceSelection(user.id);
+  const startup = getStartupWorkspace(user.id);
+  const savedInstitution = savedSelection?.type === 'INSTITUTION'
+    ? memberships.find((membership) => {
+        const institution = membership.institution;
+        return typeof institution !== 'string' && institution._id === savedSelection.id;
+      })
+    : undefined;
+  if (savedInstitution && typeof savedInstitution.institution !== 'string') {
+    return {
+      ...user,
+      role: 'INSTITUTION_OFFICER',
+      workspaceType: 'INSTITUTION',
+      workspaceRole: savedInstitution.role,
+      organizationId: savedInstitution.institution._id,
+      organizationName: savedInstitution.institution.name,
+    };
+  }
+  if (savedSelection?.type === 'STARTUP' && startup?.id === savedSelection.id) {
+    return {
+      ...user,
+      role: 'STARTUP_FOUNDER',
+      workspaceType: 'STARTUP',
+      workspaceRole: 'founder_ceo',
+      organizationId: startup.id,
+      organizationName: startup.name,
+    };
+  }
+  if (startup) {
+    return {
+      ...user,
+      role: 'STARTUP_FOUNDER',
+      workspaceType: 'STARTUP',
+      workspaceRole: 'founder_ceo',
+      organizationId: startup.id,
+      organizationName: startup.name,
+    };
+  }
+  const firstInstitution = memberships.find(
+    (membership) => typeof membership.institution !== 'string'
+  );
+  if (firstInstitution && typeof firstInstitution.institution !== 'string') {
+    saveWorkspaceSelection(user.id, 'INSTITUTION', firstInstitution.institution._id);
+    return {
+      ...user,
+      role: 'INSTITUTION_OFFICER',
+      workspaceType: 'INSTITUTION',
+      workspaceRole: firstInstitution.role,
+      organizationId: firstInstitution.institution._id,
+      organizationName: firstInstitution.institution.name,
+    };
+  }
+  return { ...user, workspaceType: undefined, workspaceRole: undefined };
+}
+
 function mapBackendUser(auth: AuthResponse, isPlatformAdmin = false): User {
   const workspace = getStartupWorkspace(auth.user.id);
   return {
@@ -169,6 +259,8 @@ function mapBackendUser(auth: AuthResponse, isPlatformAdmin = false): User {
     name: auth.user.name,
     email: auth.user.email,
     role: isPlatformAdmin ? 'PLATFORM_ADMIN' : 'STARTUP_FOUNDER',
+    workspaceType: isPlatformAdmin ? 'PLATFORM' : workspace ? 'STARTUP' : undefined,
+    workspaceRole: isPlatformAdmin ? 'ecosystem_admin' : workspace ? 'founder_ceo' : undefined,
     organizationId: isPlatformAdmin ? '' : workspace?.id ?? '',
     organizationName: isPlatformAdmin
       ? 'Platform Governance'
@@ -192,6 +284,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [accessToken, setAccessToken] = useState<string | null>(() => readStoredToken());
+  const [institutionMemberships, setInstitutionMemberships] = useState<InstitutionMembership[]>([]);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     return localStorage.getItem('grantstack_theme') === 'dark';
@@ -359,6 +453,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('grantstack_user');
     setAccessToken(null);
     setCurrentUser(EMPTY_USER);
+    setInstitutionMemberships([]);
+    setWorkspaceError(null);
+  };
+
+  const refreshInstitutionMemberships: AppContextType['refreshInstitutionMemberships'] = async () => {
+    if (!accessToken || readStoredAdminFlag()) {
+      setInstitutionMemberships([]);
+      return;
+    }
+    try {
+      const result = await listMyInstitutionMemberships(accessToken);
+      setInstitutionMemberships(result.memberships);
+      setWorkspaceError(null);
+      setCurrentUser((user) => resolveUserWorkspace(user, result.memberships));
+    } catch (error) {
+      setWorkspaceError(
+        error instanceof Error ? error.message : 'Could not load institution workspaces.'
+      );
+      throw error;
+    }
+  };
+
+  const switchWorkspace: AppContextType['switchWorkspace'] = (type, workspaceId) => {
+    if (type === 'STARTUP') {
+      const startup = getStartupWorkspace(currentUser.id);
+      if (!startup || startup.id !== workspaceId) return;
+      saveWorkspaceSelection(currentUser.id, 'STARTUP', startup.id);
+      setCurrentUser({
+        ...currentUser,
+        role: 'STARTUP_FOUNDER',
+        workspaceType: 'STARTUP',
+        workspaceRole: 'founder_ceo',
+        organizationId: startup.id,
+        organizationName: startup.name,
+      });
+      return;
+    }
+    const membership = institutionMemberships.find((item) =>
+      typeof item.institution !== 'string' && item.institution._id === workspaceId
+    );
+    if (!membership || typeof membership.institution === 'string') return;
+    saveWorkspaceSelection(currentUser.id, 'INSTITUTION', membership.institution._id);
+    setCurrentUser({
+      ...currentUser,
+      role: 'INSTITUTION_OFFICER',
+      workspaceType: 'INSTITUTION',
+      workspaceRole: membership.role,
+      organizationId: membership.institution._id,
+      organizationName: membership.institution.name,
+    });
   };
 
   const loginWithBackend: AppContextType['loginWithBackend'] = async ({
@@ -371,7 +515,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? await loginPlatformAdmin({ email, password })
       : await loginAccount({ email, password });
 
-    return persistAuthSession(auth, { isPlatformAdmin, rememberMe });
+    const user = persistAuthSession(auth, { isPlatformAdmin, rememberMe });
+    if (!isPlatformAdmin) {
+      try {
+        const result = await listMyInstitutionMemberships(auth.accessToken);
+        setInstitutionMemberships(result.memberships);
+        setWorkspaceError(null);
+        const resolvedUser = resolveUserWorkspace(user, result.memberships);
+        setCurrentUser(resolvedUser);
+        return resolvedUser;
+      } catch (error) {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Could not load institution workspaces.'
+        );
+      }
+    }
+    return user;
   };
 
   const registerWithBackend: AppContextType['registerWithBackend'] = async ({
@@ -383,24 +542,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return persistAuthSession(auth, { isPlatformAdmin: false, rememberMe: true });
   };
 
-  const acceptStartupInvite: AppContextType['acceptStartupInvite'] = async (inviteToken, userId) => {
+  const acceptWorkspaceInvite: AppContextType['acceptWorkspaceInvite'] = async (inviteToken, userId) => {
     const token = readStoredToken();
     if (!token) {
       throw new AuthApiError('Sign in before accepting a workspace invitation.', 401);
     }
 
-    const accepted = await acceptStartupInvitation(token, inviteToken);
-    const workspace: StartupWorkspace = {
-      id: accepted.startupId,
-      name: 'Startup workspace',
-      slug: '',
-    };
-    saveStartupWorkspace(userId ?? currentUser.id, workspace);
-    setCurrentUser((user) => ({
-      ...user,
-      organizationId: workspace.id,
-      organizationName: workspace.name,
-    }));
+    const accepted = await acceptWorkspaceInvitation(token, inviteToken);
+    const acceptedUserId = userId ?? currentUser.id;
+    if (accepted.workspaceModel === 'Startup' && accepted.startupId) {
+      const workspace: StartupWorkspace = {
+        id: accepted.startupId,
+        name: 'Startup workspace',
+        slug: '',
+      };
+      saveStartupWorkspace(acceptedUserId, workspace);
+      saveWorkspaceSelection(acceptedUserId, 'STARTUP', workspace.id);
+      setCurrentUser((user) => ({
+        ...user,
+        role: 'STARTUP_FOUNDER',
+        workspaceType: 'STARTUP',
+        workspaceRole: accepted.role,
+        organizationId: workspace.id,
+        organizationName: workspace.name,
+      }));
+      return 'STARTUP';
+    }
+    if (accepted.workspaceModel === 'Institution' && accepted.institutionId) {
+      const institutionMemberships = await listMyInstitutionMemberships(token);
+      setInstitutionMemberships(institutionMemberships.memberships);
+      const membership = institutionMemberships.memberships.find((item) =>
+        typeof item.institution !== 'string' &&
+        item.institution._id === accepted.institutionId
+      );
+      const institution = membership && typeof membership.institution !== 'string'
+        ? membership.institution
+        : null;
+      saveWorkspaceSelection(acceptedUserId, 'INSTITUTION', accepted.institutionId);
+      setCurrentUser((user) => ({
+        ...user,
+        role: 'INSTITUTION_OFFICER',
+        workspaceType: 'INSTITUTION',
+        workspaceRole: accepted.role,
+        organizationId: accepted.institutionId!,
+        organizationName: institution?.name ?? 'Institution workspace',
+      }));
+      return 'INSTITUTION';
+    }
+    throw new AuthApiError('The invitation response did not identify a workspace.', 500);
   };
 
   useEffect(() => {
@@ -409,12 +598,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     let cancelled = false;
     fetchAuthProfile(token)
-      .then(({ user }) => {
+      .then(async ({ user }) => {
         if (cancelled) return;
-        setCurrentUser(mapBackendUser(
+        const backendUser = mapBackendUser(
           { user, accessToken: token },
           readStoredAdminFlag()
-        ));
+        );
+        try {
+          const result = await listMyInstitutionMemberships(token);
+          if (cancelled) return;
+          setInstitutionMemberships(result.memberships);
+          setWorkspaceError(null);
+          setCurrentUser(resolveUserWorkspace(backendUser, result.memberships));
+        } catch (error) {
+          if (cancelled) return;
+          setWorkspaceError(
+            error instanceof Error ? error.message : 'Could not load institution workspaces.'
+          );
+          setCurrentUser(backendUser);
+        }
       })
       .catch((error) => {
         if (cancelled) return;
@@ -888,7 +1090,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isAuthenticated: Boolean(accessToken),
       loginWithBackend,
       registerWithBackend,
-      acceptStartupInvite,
+      acceptWorkspaceInvite,
+      institutionMemberships,
+      workspaceError,
+      refreshInstitutionMemberships,
+      switchWorkspace,
       logout,
       isDarkMode,
       toggleDarkMode,

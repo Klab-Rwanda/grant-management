@@ -25,6 +25,11 @@ const apiProxy = {
     changeOrigin: true,
     secure: true,
   },
+  '/api/institutions': {
+    target: backendTarget,
+    changeOrigin: true,
+    secure: true,
+  },
   '/api/invitations': {
     target: backendTarget,
     changeOrigin: true,

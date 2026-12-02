@@ -3,6 +3,7 @@ import { Activity, Building2, RefreshCw } from 'lucide-react';
 import {
   getPlatformAnalytics,
   getPlatformHealth,
+  inviteInitialInstitutionManager,
   listInstitutions,
   listPlatformAuditEvents,
   PlatformApiError,
@@ -57,6 +58,7 @@ const InstitutionDirectoryPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [provisionWarning, setProvisionWarning] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -65,6 +67,17 @@ const InstitutionDirectoryPage: React.FC = () => {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [country, setCountry] = useState('');
+  const [managerEmail, setManagerEmail] = useState('');
+  const [managerInvite, setManagerInvite] = useState<{
+    email: string;
+    inviteToken: string;
+  } | null>(null);
+  const [failedInviteTarget, setFailedInviteTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [retryManagerEmail, setRetryManagerEmail] = useState('');
+  const [isRetryingInvite, setIsRetryingInvite] = useState(false);
   const [slugEdited, setSlugEdited] = useState(false);
 
   useEffect(() => {
@@ -134,7 +147,9 @@ const InstitutionDirectoryPage: React.FC = () => {
     if (!accessToken) return;
 
     setError(null);
+    setProvisionWarning(null);
     setNotice(null);
+    setManagerInvite(null);
     setIsCreating(true);
     try {
       const { institution } = await provisionInstitution(accessToken, {
@@ -142,18 +157,68 @@ const InstitutionDirectoryPage: React.FC = () => {
         slug: slug.trim(),
         country: country.trim(),
       });
-      setNotice(`${institution.name} was provisioned.`);
+      let invitationError: string | null = null;
+      try {
+        const invitation = await inviteInitialInstitutionManager(
+          accessToken,
+          institution.id,
+          managerEmail.trim()
+        );
+        setManagerInvite({ email: invitation.email, inviteToken: invitation.inviteToken });
+        setNotice(`${institution.name} was provisioned and its initial manager was invited.`);
+      } catch (requestError) {
+        invitationError = getErrorMessage(requestError, 'The institution was created, but the manager invitation failed.');
+        setFailedInviteTarget({ id: institution.id, name: institution.name });
+        setRetryManagerEmail(managerEmail.trim());
+        setNotice(`${institution.name} was provisioned.`);
+      }
       setIsCreateOpen(false);
       setName('');
       setSlug('');
       setCountry('');
+      setManagerEmail('');
       setSlugEdited(false);
       setPage(1);
       setRefreshKey((current) => current + 1);
+      if (invitationError) setProvisionWarning(`Institution created, but manager invitation failed: ${invitationError}`);
     } catch (requestError) {
       setError(getErrorMessage(requestError, 'Could not provision the institution.'));
     } finally {
       setIsCreating(false);
+    }
+  };
+
+  const retryManagerInvitation = async () => {
+    if (!accessToken || !failedInviteTarget) return;
+    setError(null);
+    setProvisionWarning(null);
+    setIsRetryingInvite(true);
+    try {
+      const invitation = await inviteInitialInstitutionManager(
+        accessToken,
+        failedInviteTarget.id,
+        retryManagerEmail.trim()
+      );
+      setManagerInvite({ email: invitation.email, inviteToken: invitation.inviteToken });
+      setFailedInviteTarget(null);
+      setNotice(`Initial manager invitation created for ${failedInviteTarget.name}.`);
+    } catch (requestError) {
+      setProvisionWarning(getErrorMessage(requestError, 'Could not create the initial manager invitation.'));
+    } finally {
+      setIsRetryingInvite(false);
+    }
+  };
+
+  const copyManagerInvite = async () => {
+    if (!managerInvite) return;
+    const link = new URL('/auth/register', window.location.origin);
+    link.searchParams.set('inviteToken', managerInvite.inviteToken);
+    link.searchParams.set('email', managerInvite.email);
+    try {
+      await navigator.clipboard.writeText(link.toString());
+      setNotice('Initial manager invitation link copied.');
+    } catch {
+      setError('Could not copy the invitation link. Please copy it from the address field manually.');
     }
   };
 
@@ -190,7 +255,7 @@ const InstitutionDirectoryPage: React.FC = () => {
     <PageFrame title="Institution directory">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <p className="max-w-2xl text-sm text-[#5A6275]">
-          Provision institutions and manage their platform status. This endpoint lists institutions only; startup directory management is not available in the API.
+          Provision institutions, invite an initial program manager, and manage platform status.
         </p>
         <button
           type="button"
@@ -202,10 +267,11 @@ const InstitutionDirectoryPage: React.FC = () => {
       </div>
 
       {error && <ErrorBanner message={error} />}
+      {provisionWarning && <ErrorBanner message={provisionWarning} />}
       {notice && <NoticeBanner message={notice} />}
 
       {isCreateOpen && (
-        <form onSubmit={handleProvision} className="grid gap-3 rounded-lg border border-[#DDD8CC] bg-[#FAF9F5] p-4 sm:grid-cols-3">
+        <form onSubmit={handleProvision} className="grid gap-3 rounded-lg border border-[#DDD8CC] bg-[#FAF9F5] p-4 sm:grid-cols-2">
           <label className="text-xs font-medium text-[#16213A]">
             Institution name
             <input
@@ -237,7 +303,17 @@ const InstitutionDirectoryPage: React.FC = () => {
               className="mt-1 w-full rounded-md border border-[#DDD8CC] bg-white px-3 py-2 font-normal"
             />
           </label>
-          <div className="sm:col-span-3">
+          <label className="text-xs font-medium text-[#16213A]">
+            Initial manager email
+            <input
+              required
+              type="email"
+              value={managerEmail}
+              onChange={(event) => setManagerEmail(event.target.value)}
+              className="mt-1 w-full rounded-md border border-[#DDD8CC] bg-white px-3 py-2 font-normal"
+            />
+          </label>
+          <div className="sm:col-span-2">
             <button
               type="submit"
               disabled={isCreating}
@@ -246,6 +322,53 @@ const InstitutionDirectoryPage: React.FC = () => {
               {isCreating ? 'Provisioning...' : 'Create institution'}
             </button>
           </div>
+        </form>
+      )}
+      {managerInvite && (
+        <div className="flex flex-col gap-3 rounded-lg border border-[#C8E4D1] bg-[#E4F1E8] p-4 text-xs text-[#1D5E3A] sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-semibold">Invite created for {managerInvite.email}</p>
+            <p className="mt-1">Copy and securely send the invitation link. It expires in seven days.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void copyManagerInvite()}
+            className="rounded-md border border-[#A9D0B8] bg-white px-3 py-2 font-medium text-[#1D5E3A]"
+          >
+            Copy invite link
+          </button>
+        </div>
+      )}
+      {failedInviteTarget && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void retryManagerInvitation();
+          }}
+          className="grid gap-3 rounded-lg border border-[#F3D5A6] bg-[#FBF0D9] p-4 sm:grid-cols-[1fr_auto] sm:items-end"
+        >
+          <div>
+            <p className="mb-2 text-xs font-semibold text-[#7A4A00]">
+              {failedInviteTarget.name} was created, but its initial manager was not invited.
+            </p>
+            <label className="text-xs font-medium text-[#16213A]">
+              Manager email
+              <input
+                type="email"
+                required
+                value={retryManagerEmail}
+                onChange={(event) => setRetryManagerEmail(event.target.value)}
+                className="mt-1 w-full rounded-md border border-[#DDD8CC] bg-white px-3 py-2 font-normal"
+              />
+            </label>
+          </div>
+          <button
+            type="submit"
+            disabled={isRetryingInvite}
+            className="rounded-md bg-[#0E6466] px-4 py-2 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isRetryingInvite ? 'Retrying...' : 'Retry invitation'}
+          </button>
         </form>
       )}
 
