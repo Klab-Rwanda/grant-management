@@ -141,6 +141,11 @@ export const BankImportPage: React.FC = () => {
   const handleConfirmMatch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!matchingRow || !voucherCode.trim()) return;
+    if (!activeGrant) {
+      showNotice('An active grant is required before matching a ledger entry.');
+      return;
+    }
+
     addTransaction({
       date: new Date().toISOString().split('T')[0],
       description: matchingRow.description,
@@ -170,6 +175,14 @@ export const BankImportPage: React.FC = () => {
     );
     showNotice(`Unlinked ${row.ref} (${row.description}) from ${row.matchedEntry}.`);
   };
+
+  if (!activeGrant) {
+    return (
+      <div className="rounded-xl border border-[#DDD8CC] bg-white p-8 text-center text-sm text-[#5A6275]">
+        No grant data is available yet.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">

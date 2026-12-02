@@ -11,15 +11,18 @@ import {
   XCircle,
 } from 'lucide-react';
 import { AuthApiError } from '../../api/auth';
+import { StartupApiError } from '../../api/startups';
 import { useApp } from '../../context/AppContext';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { loginWithBackend } = useApp();
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get('inviteToken');
+  const { loginWithBackend, acceptStartupInvite } = useApp();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => searchParams.get('email') || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
@@ -40,15 +43,18 @@ export const LoginPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      await loginWithBackend({
+      const user = await loginWithBackend({
         email: trimmedEmail,
         password,
         isPlatformAdmin,
         rememberMe,
       });
+      if (inviteToken) {
+        await acceptStartupInvite(inviteToken, user.id);
+      }
       navigate(isPlatformAdmin ? '/admin/tenants' : '/startup/dashboard');
     } catch (err) {
-      if (err instanceof AuthApiError) {
+      if (err instanceof AuthApiError || err instanceof StartupApiError) {
         setError(err.message);
       } else {
         setError('Unable to sign in right now. Please try again.');
@@ -218,7 +224,8 @@ export const LoginPage: React.FC = () => {
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { registerWithBackend } = useApp();
+  const { registerWithBackend, acceptStartupInvite } = useApp();
+  const inviteToken = searchParams.get('inviteToken');
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(() => searchParams.get('email') || '');
@@ -274,14 +281,19 @@ export const RegisterPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      await registerWithBackend({
+      const user = await registerWithBackend({
         name: trimmedName,
         email: trimmedEmail,
         password,
       });
+      if (inviteToken) {
+        await acceptStartupInvite(inviteToken, user.id);
+      }
       navigate('/startup/dashboard');
     } catch (err) {
-      if (err instanceof AuthApiError) {
+      if (err instanceof StartupApiError) {
+        setError(`Your account was created, but the invitation could not be accepted: ${err.message}`);
+      } else if (err instanceof AuthApiError) {
         setError(err.message);
       } else {
         setError('Unable to create your account right now. Please try again.');
@@ -350,7 +362,7 @@ export const RegisterPage: React.FC = () => {
                 autoComplete="name"
                 value={fullName}
                 onChange={(event) => setFullName(event.target.value)}
-                placeholder="Elena Rostova"
+                placeholder="Your full name"
                 className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
               />
             </div>
@@ -445,7 +457,12 @@ export const RegisterPage: React.FC = () => {
 
           <p className="text-[11px] text-[#5A6275] text-center">
             Already have an account?{' '}
-            <Link to="/auth/login" className="text-[#0E6466] hover:underline font-medium">
+            <Link
+              to={inviteToken
+                ? `/auth/login?inviteToken=${encodeURIComponent(inviteToken)}&email=${encodeURIComponent(email.trim())}`
+                : '/auth/login'}
+              className="text-[#0E6466] hover:underline font-medium"
+            >
               Sign in
             </Link>
           </p>

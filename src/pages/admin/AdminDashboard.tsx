@@ -1,891 +1,578 @@
-import React, { useState } from 'react';
-import { 
-  Building2, 
-  Users, 
-  Plus, 
-  Search, 
-  Lock, 
-  ShieldCheck, 
-  AlertTriangle, 
-  CheckCircle2,
-  ExternalLink,
-  ChevronDown,
-  Activity,
-  FileText,
-  Sliders,
-  RefreshCw,
-  Server,
-  Database,
-  Mail,
-  MessageSquare
-} from 'lucide-react';
-import { StatusBadge } from '../../components/common/StatusBadge';
-import { Modal } from '../../components/common/Modal';
-import { downloadCsv } from '../../utils/exportCsv';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Activity, Building2, RefreshCw } from 'lucide-react';
+import {
+  getPlatformAnalytics,
+  getPlatformHealth,
+  listInstitutions,
+  listPlatformAuditEvents,
+  PlatformApiError,
+  provisionInstitution,
+  updateInstitutionStatus,
+} from '../../api/platform';
+import type {
+  InstitutionStatus,
+  PlatformAnalytics,
+  PlatformAuditEvent,
+  PlatformHealth,
+  PlatformInstitution,
+  Pagination,
+} from '../../api/platform';
 import { useApp } from '../../context/AppContext';
 
-interface TenantOrg {
-  id: string;
-  name: string;
-  type: 'INSTITUTION' | 'STARTUP';
-  adminEmail: string;
-  taxId: string;
-  usersCount: number;
-  createdDate: string;
-  status: 'Active' | 'Invite pending' | 'Suspended';
+type AdminTab = 'tenants' | 'health' | 'audit' | 'schema';
+
+const PAGE_SIZE = 20;
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof PlatformApiError ? error.message : fallback;
 }
 
-const INITIAL_TENANTS: TenantOrg[] = [
-  {
-    id: 't-1',
-    name: 'Riverbend Innovation Trust',
-    type: 'INSTITUTION',
-    adminEmail: 'sara.t@riverbend-trust.org',
-    taxId: '••••4471',
-    usersCount: 6,
-    createdDate: '08 Jan 2026',
-    status: 'Active'
-  },
-  {
-    id: 't-2',
-    name: 'Northgate Seed Fund',
-    type: 'INSTITUTION',
-    adminEmail: 'admin@northgatefund.org',
-    taxId: '••••0912',
-    usersCount: 4,
-    createdDate: '02 Sep 2026',
-    status: 'Active'
-  },
-  {
-    id: 't-3',
-    name: 'Tembo Agritech Ltd',
-    type: 'STARTUP',
-    adminEmail: 'amani@tembo-agritech.example',
-    taxId: '••••2290',
-    usersCount: 4,
-    createdDate: '10 Jan 2026',
-    status: 'Active'
-  },
-  {
-    id: 't-4',
-    name: 'Kilele Labs',
-    type: 'STARTUP',
-    adminEmail: 'ops@kilele-labs.example',
-    taxId: '••••7731',
-    usersCount: 3,
-    createdDate: '14 Feb 2026',
-    status: 'Active'
-  },
-  {
-    id: 't-5',
-    name: 'Health Pilot Startup (invited)',
-    type: 'STARTUP',
-    adminEmail: 'founder@healthpilot.example',
-    taxId: '—',
-    usersCount: 0,
-    createdDate: '18 Nov 2026',
-    status: 'Invite pending'
+function totalCounts(counts: Record<string, number> | undefined): number {
+  return Object.values(counts ?? {}).reduce((total, count) => total + count, 0);
+}
+
+export const AdminDashboard: React.FC<{ activeTab?: AdminTab }> = ({ activeTab = 'tenants' }) => {
+  if (activeTab === 'health') return <PlatformHealthPage />;
+  if (activeTab === 'audit') return <PlatformAuditPage />;
+  if (activeTab === 'schema') {
+    return (
+      <PageFrame title="Schema and templates">
+        <p className="text-sm text-[#5A6275]">
+          The platform API does not currently provide schema or template management.
+        </p>
+      </PageFrame>
+    );
   }
-];
+  return <InstitutionDirectoryPage />;
+};
 
-export const AdminDashboard: React.FC<{ activeTab?: 'tenants' | 'health' | 'audit' | 'schema' }> = ({ activeTab = 'tenants' }) => {
-  const { sendEmail, currentUser } = useApp();
-  const [tenants, setTenants] = useState<TenantOrg[]>(INITIAL_TENANTS);
+const InstitutionDirectoryPage: React.FC = () => {
+  const { accessToken } = useApp();
+  const [institutions, setInstitutions] = useState<PlatformInstitution[]>([]);
+  const [analytics, setAnalytics] = useState<PlatformAnalytics | null>(null);
+  const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: PAGE_SIZE, total: 0 });
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'All' | 'INSTITUTION' | 'STARTUP'>('All');
-  
-  // Modal state
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [adminNotice, setAdminNotice] = useState<string | null>(null);
-
-  const showAdminNotice = (msg: string) => {
-    setAdminNotice(msg);
-    setTimeout(() => setAdminNotice(null), 3500);
-  };
+  const [isLoading, setIsLoading] = useState(true);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [busyInstitutionId, setBusyInstitutionId] = useState<string | null>(null);
+  const [statusDrafts, setStatusDrafts] = useState<Record<string, InstitutionStatus>>({});
   const [name, setName] = useState('');
-  const [type, setType] = useState<'INSTITUTION' | 'STARTUP'>('STARTUP');
-  const [adminEmail, setAdminEmail] = useState('');
-  const [taxId, setTaxId] = useState('••••8819');
-  const [selectedTenantManage, setSelectedTenantManage] = useState<TenantOrg | null>(null);
+  const [slug, setSlug] = useState('');
+  const [country, setCountry] = useState('');
+  const [slugEdited, setSlugEdited] = useState(false);
 
-  // Health page refresh notice
-  const [healthRefreshed, setHealthRefreshed] = useState(false);
+  useEffect(() => {
+    if (!accessToken) return;
 
-  // Audit Log filter state
-  const [auditEntity, setAuditEntity] = useState('Tembo Agritech · Tranche 2');
-  const [auditAction, setAuditAction] = useState('All actions');
-  const [selectedAuditEntry, setSelectedAuditEntry] = useState<any>({
-    id: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
-    tenant: 'Tembo Agritech Ltd',
-    actor: 'David O. (Reviewer)',
-    ip: '198.51.100.45',
-    client: 'Web · desktop browser',
-    before: '{ "status": "PENDING" }',
-    after: '{ "status": "REJECTED", "reason_code": "AMOUNT_MISMATCH" }'
-  });
+    let active = true;
+    setIsLoading(true);
+    setError(null);
+    listInstitutions(accessToken, page, PAGE_SIZE)
+      .then((result) => {
+        if (!active) return;
+        setInstitutions(result.institutions);
+        setPagination(result.pagination);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(getErrorMessage(requestError, 'Could not load institutions.'));
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
 
-  const institutionCount = tenants.filter(t => t.type === 'INSTITUTION').length;
-  const startupCount = tenants.filter(t => t.type === 'STARTUP' && t.status === 'Active').length;
-  const pendingCount = tenants.filter(t => t.status === 'Invite pending').length;
-  const suspendedCount = tenants.filter(t => t.status === 'Suspended').length;
-
-  const filteredTenants = tenants.filter(t => {
-    const matchesSearch = t.name.toLowerCase().includes(search.toLowerCase());
-    const matchesType = typeFilter === 'All' || t.type === typeFilter;
-    return matchesSearch && matchesType;
-  });
-
-  const handleCreateTenant = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name) return;
-    const contactEmail = adminEmail.trim() || `admin@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}.example`;
-    const newTenant: TenantOrg = {
-      id: `t-${Date.now()}`,
-      name,
-      type,
-      adminEmail: contactEmail,
-      taxId: taxId || '••••0000',
-      usersCount: 1,
-      createdDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-      status: 'Invite pending'
+    return () => {
+      active = false;
     };
-    setTenants(prev => [newTenant, ...prev]);
-    sendEmail({
-      to: contactEmail,
-      toName: name,
-      from: currentUser.email,
-      subject: `Workspace provisioned on Grant Ledger · ${name}`,
-      body: `Hello,\n\nYour ${type} tenant workspace (${name}) has been provisioned on Grant Ledger.\n\nUse your admin email (${contactEmail}) to activate your organisation workspace.`,
-      category: 'INVITATION',
-      actionLink: `/auth/register?email=${encodeURIComponent(contactEmail)}`,
-      actionLabel: 'Activate Tenant Workspace',
-    });
-    setIsModalOpen(false);
-    setName('');
-    setAdminEmail('');
-    showAdminNotice(`Provisioned ${name} and dispatched onboarding email to ${contactEmail}.`);
-  };
+  }, [accessToken, page, refreshKey]);
 
-  const handleResendTenantInvite = (tenant: TenantOrg) => {
-    sendEmail({
-      to: tenant.adminEmail,
-      toName: tenant.name,
-      from: currentUser.email,
-      subject: `Reminder: Activate ${tenant.name} workspace on Grant Ledger`,
-      body: `Hello,\n\nThis is a reminder to complete workspace activation for ${tenant.name} (${tenant.type}) on Grant Ledger.`,
-      category: 'INVITATION',
-      actionLink: `/auth/register?email=${encodeURIComponent(tenant.adminEmail)}`,
-      actionLabel: 'Complete Tenant Activation',
-    });
-    showAdminNotice(`Invitation email re-sent to ${tenant.adminEmail} (${tenant.name}).`);
-  };
+  useEffect(() => {
+    if (!accessToken) return;
 
-  const handleToggleStatus = (id: string) => {
-    setTenants(prev => prev.map(t => {
-      if (t.id === id) {
-        return {
-          ...t,
-          status: t.status === 'Active' ? 'Suspended' : 'Active'
-        };
-      }
-      return t;
-    }));
-    if (selectedTenantManage) {
-      setSelectedTenantManage(prev => prev ? {
-        ...prev,
-        status: prev.status === 'Active' ? 'Suspended' : 'Active'
-      } : null);
+    let active = true;
+    setAnalytics(null);
+    setAnalyticsError(null);
+    getPlatformAnalytics(accessToken)
+      .then((result) => {
+        if (active) {
+          setAnalytics(result);
+          setAnalyticsError(null);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) setAnalyticsError(getErrorMessage(requestError, 'Could not load platform analytics.'));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, refreshKey]);
+
+  const filteredInstitutions = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return institutions;
+    return institutions.filter((institution) =>
+      [institution.name, institution.slug, institution.country]
+        .some((value) => value.toLowerCase().includes(query))
+    );
+  }, [institutions, search]);
+
+  const handleNameChange = (value: string) => {
+    setName(value);
+    if (!slugEdited) {
+      setSlug(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
     }
   };
 
-  const handleRefreshHealth = () => {
-    setHealthRefreshed(true);
-    setTimeout(() => setHealthRefreshed(false), 2000);
+  const handleProvision = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!accessToken) return;
+
+    setError(null);
+    setNotice(null);
+    setIsCreating(true);
+    try {
+      const { institution } = await provisionInstitution(accessToken, {
+        name: name.trim(),
+        slug: slug.trim(),
+        country: country.trim(),
+      });
+      setNotice(`${institution.name} was provisioned.`);
+      setIsCreateOpen(false);
+      setName('');
+      setSlug('');
+      setCountry('');
+      setSlugEdited(false);
+      setPage(1);
+      setRefreshKey((current) => current + 1);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Could not provision the institution.'));
+    } finally {
+      setIsCreating(false);
+    }
   };
 
+  const handleStatusUpdate = async (institution: PlatformInstitution) => {
+    if (!accessToken) return;
+    const status = statusDrafts[institution._id] ?? institution.status;
+    if (status === institution.status) return;
+
+    setError(null);
+    setNotice(null);
+    setBusyInstitutionId(institution._id);
+    try {
+      await updateInstitutionStatus(accessToken, institution._id, status);
+      setInstitutions((current) => current.map((item) =>
+        item._id === institution._id ? { ...item, status } : item
+      ));
+      setNotice(`${institution.name} status updated to ${status}.`);
+      setStatusDrafts((current) => {
+        const next = { ...current };
+        delete next[institution._id];
+        return next;
+      });
+      setRefreshKey((current) => current + 1);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Could not update the institution status.'));
+    } finally {
+      setBusyInstitutionId(null);
+    }
+  };
+
+  const totalPages = Math.max(1, Math.ceil(pagination.total / PAGE_SIZE));
+
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      {adminNotice && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{adminNotice}</span>
-        </div>
-      )}
-      {/* VIEW 1: TENANTS DIRECTORY (X-01) */}
-      {activeTab === 'tenants' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
-                Tenant directory
-              </h1>
-              <p className="text-xs text-[#5A6275] mt-1">
-                Organisation metadata only. Admins have no access to private ledgers, documents or unshared data.
-              </p>
-            </div>
+    <PageFrame title="Institution directory">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <p className="max-w-2xl text-sm text-[#5A6275]">
+          Provision institutions and manage their platform status. This endpoint lists institutions only; startup directory management is not available in the API.
+        </p>
+        <button
+          type="button"
+          onClick={() => setIsCreateOpen((open) => !open)}
+          className="rounded-md bg-[#0E6466] px-4 py-2 text-xs font-medium text-white hover:bg-[#0B4F51]"
+        >
+          {isCreateOpen ? 'Close form' : 'Provision institution'}
+        </button>
+      </div>
 
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="px-4 py-2 bg-[#0E6466] hover:bg-[#0A4F51] text-white font-medium text-xs rounded-md shadow-sm transition"
-            >
-              Provision tenant
-            </button>
-          </div>
+      {error && <ErrorBanner message={error} />}
+      {notice && <NoticeBanner message={notice} />}
 
-          {/* 4 Metric Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger">
-              <span className="text-xs text-[#5A6275] block">Institutions</span>
-              <span className="text-2xl font-serif text-[#16213A] mt-1 block">{institutionCount}</span>
-            </div>
-
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger">
-              <span className="text-xs text-[#5A6275] block">Startups</span>
-              <span className="text-2xl font-serif text-[#16213A] mt-1 block">{startupCount}</span>
-            </div>
-
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger">
-              <span className="text-xs text-[#5A6275] block">Pending invitations</span>
-              <span className="text-2xl font-serif text-[#16213A] mt-1 block">{pendingCount}</span>
-            </div>
-
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger">
-              <span className="text-xs text-[#5A6275] block">Suspended</span>
-              <span className="text-2xl font-serif text-[#16213A] mt-1 block">{suspendedCount}</span>
-            </div>
-          </div>
-
-          {/* Search & Filter Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div className="sm:col-span-3">
-              <label className="text-xs font-medium text-[#16213A] block mb-1">
-                Search organisations
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Tembo Agritech..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-medium text-[#16213A] block mb-1">
-                Type
-              </label>
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
-              >
-                <option value="All">All</option>
-                <option value="INSTITUTION">Institutions</option>
-                <option value="STARTUP">Startups</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Tenants Table */}
-          <div className="bg-white border border-[#DDD8CC] rounded-lg shadow-ledger overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#F1EEE7] border-b border-[#DDD8CC] text-[#5A6275] font-semibold">
-                    <th className="py-3 px-4">Organisation</th>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4 font-mono">Tax ID</th>
-                    <th className="py-3 px-4 text-center font-mono">Users</th>
-                    <th className="py-3 px-4 font-mono">Created</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#DDD8CC] text-[#16213A]">
-                  {filteredTenants.map((tenant) => (
-                    <tr key={tenant.id} className="hover:bg-[#FAF9F5] transition">
-                      <td className="py-3 px-4 font-semibold text-[#16213A]">
-                        {tenant.name}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#ECEAE4] text-[#4A5266] uppercase">
-                          {tenant.type}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-mono text-[#5A6275]">
-                        {tenant.taxId}
-                      </td>
-                      <td className="py-3 px-4 text-center font-mono font-medium">
-                        {tenant.usersCount}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-[#5A6275]">
-                        {tenant.createdDate}
-                      </td>
-                      <td className="py-3 px-4">
-                        <StatusBadge status={tenant.status} size="sm" />
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        {tenant.status === 'Invite pending' ? (
-                          <button 
-                            onClick={() => handleResendTenantInvite(tenant)}
-                            className="px-3 py-1 rounded border border-[#DDD8CC] hover:bg-[#F1EEE7] text-xs font-medium"
-                          >
-                            Resend
-                          </button>
-                        ) : (
-                          <button 
-                            onClick={() => setSelectedTenantManage(tenant)}
-                            className="px-3 py-1 rounded border border-[#DDD8CC] hover:bg-[#F1EEE7] text-xs font-medium"
-                          >
-                            Manage
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Privacy Notice Banner */}
-          <div className="p-4 rounded-lg bg-[#F1EEE7] border border-[#DDD8CC] text-xs text-[#5A6275] flex items-start gap-3">
-            <Lock className="w-4 h-4 text-[#16213A] shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-[#16213A] font-semibold">Manage</strong> opens organisation metadata, seat counts, status (suspend/reactivate) and the admin contact. It never shows financial data. Every admin view is written to the platform audit log.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* VIEW 2: PLATFORM HEALTH (X-02) */}
-      {activeTab === 'health' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
-                Platform health
-              </h1>
-              <p className="text-xs text-[#5A6275] mt-1">
-                Service status and background queues · Updated 20 Nov 2026, 10:15 UTC
-              </p>
-            </div>
-
-            <button
-              onClick={handleRefreshHealth}
-              className="px-4 py-2 bg-white border border-[#DDD8CC] hover:bg-[#F1EEE7] text-[#16213A] font-medium text-xs rounded-md shadow-ledger flex items-center gap-1.5 transition"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${healthRefreshed ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
-            </button>
-          </div>
-
-          {/* Degraded Alert Banner */}
-          <div className="p-4 rounded-lg bg-[#FBF0D9] border border-[#F4DCAC] text-[#7A4A00] text-xs flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-[#7A4A00] shrink-0" />
-            <span>
-              <strong>OCR Queue is slow.</strong> Receipt extraction jobs are taking longer than usual. Uploads still succeed and results arrive shortly.
-            </span>
-          </div>
-
-          {/* Service Status Cards (6 Grid matching X-02) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-xs text-[#16213A]">API gateway</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1]">
-                  ✓ Operational
-                </span>
-              </div>
-              <p className="text-[11px] text-[#5A6275]">Auth, RBAC and rate limiting</p>
-            </div>
-
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-xs text-[#16213A]">PostgreSQL</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1]">
-                  ✓ Operational
-                </span>
-              </div>
-              <p className="text-[11px] text-[#5A6275]">Row-level security policies active</p>
-            </div>
-
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-xs text-[#16213A]">Object storage</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1]">
-                  ✓ Operational
-                </span>
-              </div>
-              <p className="text-[11px] text-[#5A6275]">Encrypted · pre-signed URLs only</p>
-            </div>
-
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-xs text-[#16213A]">OCR & document parser</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FBF0D9] text-[#7A4A00] border border-[#F4DCAC]">
-                  Δ Degraded
-                </span>
-              </div>
-              <p className="text-[11px] text-[#5A6275]">OCR queue backing up</p>
-            </div>
-
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-xs text-[#16213A]">Email gateway</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1]">
-                  ✓ Operational
-                </span>
-              </div>
-              <p className="text-[11px] text-[#5A6275]">Transactional email</p>
-            </div>
-
-            <div className="p-4 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-xs text-[#16213A]">SMS / WhatsApp gateway</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1]">
-                  ✓ Operational
-                </span>
-              </div>
-              <p className="text-[11px] text-[#5A6275]">Multi-channel alerts</p>
-            </div>
-          </div>
-
-          {/* Background Queues Table (Matching X-02 bottom) */}
-          <div className="bg-white border border-[#DDD8CC] rounded-lg shadow-ledger overflow-hidden space-y-3 p-5">
-            <h2 className="text-base font-serif font-semibold text-[#16213A]">
-              Background queues
-            </h2>
-
-            <div className="border border-[#DDD8CC] rounded-md overflow-hidden text-xs">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F1EEE7] border-b border-[#DDD8CC] text-[#5A6275] font-semibold">
-                    <th className="py-2.5 px-3">Queue</th>
-                    <th className="py-2.5 px-3 font-mono">Waiting</th>
-                    <th className="py-2.5 px-3 font-mono">Failed (24h)</th>
-                    <th className="py-2.5 px-3 font-mono">Oldest job</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#DDD8CC]">
-                  <tr className="hover:bg-[#FAF9F5]">
-                    <td className="py-3 px-3 font-medium text-[#16213A]">OCR jobs</td>
-                    <td className="py-3 px-3 font-mono">24</td>
-                    <td className="py-3 px-3 font-mono">1</td>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">4m 12s</td>
-                    <td className="py-3 px-3">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FBF0D9] text-[#7A4A00] border border-[#F4DCAC]">
-                        Δ Slow
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <button 
-                        onClick={() => showAdminNotice('Retried failed OCR job queue.')}
-                        className="px-3 py-1 rounded border border-[#DDD8CC] hover:bg-[#F1EEE7] text-xs font-medium"
-                      >
-                        Retry failed
-                      </button>
-                    </td>
-                  </tr>
-
-                  <tr className="hover:bg-[#FAF9F5]">
-                    <td className="py-3 px-3 font-medium text-[#16213A]">File hashing & duplicate check</td>
-                    <td className="py-3 px-3 font-mono">0</td>
-                    <td className="py-3 px-3 font-mono">0</td>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">0s</td>
-                    <td className="py-3 px-3">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1]">
-                        ✓ Normal
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right text-[#5A6275]">—</td>
-                  </tr>
-
-                  <tr className="hover:bg-[#FAF9F5]">
-                    <td className="py-3 px-3 font-medium text-[#16213A]">SLA timers</td>
-                    <td className="py-3 px-3 font-mono">12</td>
-                    <td className="py-3 px-3 font-mono">0</td>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">12s</td>
-                    <td className="py-3 px-3">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1]">
-                        ✓ Normal
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right text-[#5A6275]">—</td>
-                  </tr>
-
-                  <tr className="hover:bg-[#FAF9F5]">
-                    <td className="py-3 px-3 font-medium text-[#16213A]">Notification webhooks</td>
-                    <td className="py-3 px-3 font-mono">2</td>
-                    <td className="py-3 px-3 font-mono">0</td>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">1s</td>
-                    <td className="py-3 px-3">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1]">
-                        ✓ Normal
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right text-[#5A6275]">—</td>
-                  </tr>
-
-                  <tr className="hover:bg-[#FAF9F5] opacity-75">
-                    <td className="py-3 px-3 text-[#5A6275]">Reconciliation parser</td>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">—</td>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">—</td>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">—</td>
-                    <td className="py-3 px-3">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ECEAE4] text-[#4A5266]">
-                        Not enabled
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right text-[#5A6275]">—</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <p className="text-[11px] text-[#5A6275] pt-1">
-              Live queue telemetry. Health monitoring never includes tenant financial content.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* VIEW 3: PLATFORM AUDIT LOG (E-03) */}
-      {activeTab === 'audit' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
-                Audit log
-              </h1>
-              <p className="text-xs text-[#5A6275] mt-1">
-                Append-only. Entries can't be edited or deleted by anyone, including admins.
-              </p>
-            </div>
-
-            <button 
-              onClick={() => {
-                downloadCsv(
-                  'platform-audit-log.csv',
-                  ['Timestamp', 'Actor', 'Action', 'Entity', 'IP'],
-                  [
-                    ['2026-11-30 14:22:10', 'David O.', 'LINE_ITEM_REJECTED', 'SUB-T2-01 / JE-0318', '198.51.100.45'],
-                    ['2026-11-30 12:05:44', 'Grace M.', 'TRANCHE_SUBMITTED', 'SUB-T2-01', '197.243.18.12'],
-                  ]
-                );
-                showAdminNotice('Signed audit log CSV downloaded.');
-              }}
-              className="px-4 py-2 bg-white border border-[#DDD8CC] hover:bg-[#F1EEE7] text-[#16213A] font-medium text-xs rounded-md shadow-ledger"
-            >
-              Export CSV (filtered)
-            </button>
-          </div>
-
-          {/* Filter Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-white border border-[#DDD8CC] rounded-lg p-3 text-xs">
-            <div>
-              <label className="text-[#5A6275] block mb-1 font-medium">Entity</label>
-              <input 
-                type="text" 
-                value={auditEntity} 
-                onChange={(e) => setAuditEntity(e.target.value)} 
-                className="w-full p-2 border border-[#DDD8CC] rounded text-[#16213A]"
-              />
-            </div>
-            <div>
-              <label className="text-[#5A6275] block mb-1 font-medium">Action</label>
-              <select 
-                value={auditAction} 
-                onChange={(e) => setAuditAction(e.target.value)} 
-                className="w-full p-2 border border-[#DDD8CC] rounded text-[#16213A]"
-              >
-                <option value="All actions">All actions</option>
-                <option value="TRANCHE_RECONCILED">TRANCHE_RECONCILED</option>
-                <option value="REVIEW_DECISION_REJECT">REVIEW_DECISION_REJECT</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-[#5A6275] block mb-1 font-medium">Actor</label>
-              <input type="text" defaultValue="Anyone" className="w-full p-2 border border-[#DDD8CC] rounded text-[#16213A]" />
-            </div>
-            <div>
-              <label className="text-[#5A6275] block mb-1 font-medium">Date range</label>
-              <input type="text" defaultValue="2026-11-01 → 2026-12-31" className="w-full p-2 border border-[#DDD8CC] rounded text-[#16213A] font-mono" />
-            </div>
-          </div>
-
-          {/* Split Table + Detail View (Matching E-03) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Table (8 cols) */}
-            <div className="lg:col-span-8 bg-white border border-[#DDD8CC] rounded-lg shadow-ledger overflow-hidden">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#F1EEE7] border-b border-[#DDD8CC] text-[#5A6275] font-semibold">
-                    <th className="py-2.5 px-3 font-mono">Time (UTC)</th>
-                    <th className="py-2.5 px-3">Actor</th>
-                    <th className="py-2.5 px-3 font-mono">Action</th>
-                    <th className="py-2.5 px-3">Entity</th>
-                    <th className="py-2.5 px-3">Change</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#DDD8CC]">
-                  <tr className="hover:bg-[#FAF9F5] cursor-pointer" onClick={() => setSelectedAuditEntry({
-                    id: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
-                    tenant: 'Tembo Agritech Ltd',
-                    actor: 'Sara T. (PM)',
-                    ip: '198.51.100.45',
-                    client: 'Web · desktop browser',
-                    before: '{ "status": "APPROVED_FOR_DISBURSEMENT" }',
-                    after: '{ "status": "DISBURSED_AND_RECONCILED" }'
-                  })}>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">15 Dec 11:04</td>
-                    <td className="py-3 px-3">Sara T. <span className="text-[10px] bg-[#ECEAE4] px-1 rounded">PM</span></td>
-                    <td className="py-3 px-3"><span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#ECEAE4]">TRANCHE_RECONCILED</span></td>
-                    <td className="py-3 px-3">Tranche 2</td>
-                    <td className="py-3 px-3 text-[11px] font-mono">DISBURSED_AND_RECONCILED</td>
-                  </tr>
-
-                  <tr className="bg-[#E4F1E8]/20 hover:bg-[#E4F1E8]/30 cursor-pointer" onClick={() => setSelectedAuditEntry({
-                    id: '8a2ceb1a-2a1c-4cad-8cdd-1a0d6b2dcb5c',
-                    tenant: 'Tembo Agritech Ltd',
-                    actor: 'David O. (Reviewer)',
-                    ip: '198.51.100.45',
-                    client: 'Web · desktop browser',
-                    before: '{ "status": "PENDING" }',
-                    after: '{ "status": "REJECTED", "reason_code": "AMOUNT_MISMATCH" }'
-                  })}>
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">03 Dec 14:18</td>
-                    <td className="py-3 px-3">David O. <span className="text-[10px] bg-[#ECEAE4] px-1 rounded">REV</span></td>
-                    <td className="py-3 px-3"><span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#FBE6E4] text-[#9B1C1C]">REVIEW_DECISION_REJECT</span></td>
-                    <td className="py-3 px-3 font-mono">JE-0318</td>
-                    <td className="py-3 px-3 text-[11px] font-mono text-[#9B1C1C]">PENDING → REJECTED</td>
-                  </tr>
-
-                  <tr className="hover:bg-[#FAF9F5] cursor-pointer">
-                    <td className="py-3 px-3 font-mono text-[#5A6275]">24 Nov 16:11</td>
-                    <td className="py-3 px-3">Grace M. <span className="text-[10px] bg-[#ECEAE4] px-1 rounded">FDR</span></td>
-                    <td className="py-3 px-3"><span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#ECEAE4]">SUBMISSION_SIGNED</span></td>
-                    <td className="py-3 px-3 font-mono">SUB-T2-01</td>
-                    <td className="py-3 px-3 text-[11px] font-mono">DRAFT → SUBMITTED</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Entry detail (4 cols matching E-03) */}
-            <div className="lg:col-span-4 bg-white border border-[#DDD8CC] rounded-lg p-5 shadow-ledger space-y-3 text-xs">
-              <h3 className="font-semibold text-sm text-[#16213A]">Entry detail</h3>
-
-              <div className="space-y-1.5 border-b border-[#DDD8CC] pb-3 text-[#5A6275]">
-                <div className="flex justify-between">
-                  <span>Audit ID:</span>
-                  <span className="font-mono text-[#16213A] truncate max-w-[150px]">{selectedAuditEntry.id}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Tenant:</span>
-                  <span className="font-semibold text-[#16213A]">{selectedAuditEntry.tenant}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Actor:</span>
-                  <span className="text-[#16213A]">{selectedAuditEntry.actor}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>IP address:</span>
-                  <span className="font-mono text-[#16213A]">{selectedAuditEntry.ip}</span>
-                </div>
-              </div>
-
-              <div>
-                <span className="font-medium text-[#5A6275] block mb-1">Before:</span>
-                <pre className="p-2 bg-[#F1EEE7] border border-[#DDD8CC] rounded text-[11px] font-mono text-[#16213A]">
-                  {selectedAuditEntry.before}
-                </pre>
-              </div>
-
-              <div>
-                <span className="font-medium text-[#5A6275] block mb-1">After:</span>
-                <pre className="p-2 bg-[#FBE6E4] border border-[#F7C6C2] rounded text-[11px] font-mono text-[#9B1C1C]">
-                  {selectedAuditEntry.after}
-                </pre>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* VIEW 4: SCHEMA & TEMPLATES */}
-      {activeTab === 'schema' && (
-        <div className="space-y-6">
-          <div>
-            <h1 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
-              Schema & templates
-            </h1>
-            <p className="text-xs text-[#5A6275] mt-1">
-              Configure standardized Chart of Accounts (COA) templates, default ledger rules, and reporting taxonomies.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-lg bg-white border border-[#DDD8CC] shadow-ledger space-y-4 text-xs">
-            <h2 className="text-base font-serif font-semibold text-[#16213A]">Standard Chart of Accounts (COA) Schema</h2>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-3 bg-[#F1EEE7] rounded border border-[#DDD8CC]">
-                <span className="font-bold block mb-1">1000 - Assets</span>
-                <p className="text-[#5A6275]">1010 Operating Bank Account, 1020 Mobile Money, 1500 Equipment</p>
-              </div>
-              <div className="p-3 bg-[#F1EEE7] rounded border border-[#DDD8CC]">
-                <span className="font-bold block mb-1">5000 - Grant Eligible Expenses</span>
-                <p className="text-[#5A6275]">5100 Equipment, 5200 Contractors, 5300 R&D Personnel</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Provision Tenant Modal */}
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Provision Tenant Organisation"
-        description="Create a new verified organisation container on Grant Ledger."
-      >
-        <form onSubmit={handleCreateTenant} className="space-y-4 text-xs">
-          <div>
-            <label className="block text-[#16213A] font-medium mb-1">
-              Organisation Legal Name *
-            </label>
+      {isCreateOpen && (
+        <form onSubmit={handleProvision} className="grid gap-3 rounded-lg border border-[#DDD8CC] bg-[#FAF9F5] p-4 sm:grid-cols-3">
+          <label className="text-xs font-medium text-[#16213A]">
+            Institution name
             <input
-              type="text"
               required
-              placeholder="e.g. Tembo Agritech Ltd"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full p-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A]"
+              onChange={(event) => handleNameChange(event.target.value)}
+              className="mt-1 w-full rounded-md border border-[#DDD8CC] bg-white px-3 py-2 font-normal"
             />
-          </div>
-
-          <div>
-            <label className="block text-[#16213A] font-medium mb-1">
-              Tenant Type
-            </label>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as any)}
-              className="w-full p-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A]"
-            >
-              <option value="STARTUP">Startup (Grantee)</option>
-              <option value="INSTITUTION">Institution (Funder / Trust / NGO)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[#16213A] font-medium mb-1">
-              Tenant Admin Contact Email *
-            </label>
+          </label>
+          <label className="text-xs font-medium text-[#16213A]">
+            URL slug
             <input
-              type="email"
               required
-              placeholder="e.g. founder@startup.example"
-              value={adminEmail}
-              onChange={(e) => setAdminEmail(e.target.value)}
-              className="w-full p-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] font-mono"
+              pattern="[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*"
+              value={slug}
+              onChange={(event) => {
+                setSlugEdited(true);
+                setSlug(event.target.value);
+              }}
+              className="mt-1 w-full rounded-md border border-[#DDD8CC] bg-white px-3 py-2 font-normal"
             />
-          </div>
-
-          <div>
-            <label className="block text-[#16213A] font-medium mb-1">
-              Tax ID / Registration Number
-            </label>
+          </label>
+          <label className="text-xs font-medium text-[#16213A]">
+            Country
             <input
-              type="text"
-              placeholder="e.g. ••••4471"
-              value={taxId}
-              onChange={(e) => setTaxId(e.target.value)}
-              className="w-full p-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] font-mono"
+              required
+              value={country}
+              onChange={(event) => setCountry(event.target.value)}
+              className="mt-1 w-full rounded-md border border-[#DDD8CC] bg-white px-3 py-2 font-normal"
             />
-          </div>
-
-          <div className="pt-4 flex justify-end gap-2 border-t border-[#DDD8CC]">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 border border-[#DDD8CC] rounded-md text-[#5A6275]"
-            >
-              Cancel
-            </button>
+          </label>
+          <div className="sm:col-span-3">
             <button
               type="submit"
-              className="px-4 py-2 bg-[#0E6466] hover:bg-[#0A4F51] text-white font-medium rounded-md"
+              disabled={isCreating}
+              className="rounded-md bg-[#0E6466] px-4 py-2 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Confirm Provision
+              {isCreating ? 'Provisioning...' : 'Create institution'}
             </button>
           </div>
         </form>
-      </Modal>
-
-      {/* Manage Tenant Drawer/Modal */}
-      {selectedTenantManage && (
-        <Modal
-          isOpen={!!selectedTenantManage}
-          onClose={() => setSelectedTenantManage(null)}
-          title={`Manage ${selectedTenantManage.name}`}
-          description="Ecosystem metadata and tenant lifecycle state."
-        >
-          <div className="space-y-4 text-xs">
-            <div className="p-3 rounded-md bg-[#F1EEE7] border border-[#DDD8CC] space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-[#5A6275]">Entity Type:</span>
-                <span className="font-semibold text-[#16213A] font-mono">{selectedTenantManage.type}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#5A6275]">Tax ID:</span>
-                <span className="font-mono text-[#16213A]">{selectedTenantManage.taxId}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#5A6275]">Admin Contact:</span>
-                <span className="font-mono text-[#16213A]">{selectedTenantManage.adminEmail}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#5A6275]">Active Seats / Users:</span>
-                <span className="font-mono text-[#16213A]">{selectedTenantManage.usersCount} users</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#5A6275]">Current Lifecycle:</span>
-                <StatusBadge status={selectedTenantManage.status} size="sm" />
-              </div>
-            </div>
-
-            <div className="pt-2 space-y-2">
-              <span className="text-xs font-semibold text-[#16213A] block mb-1">
-                Admin Contact & Lifecycle Actions
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  handleResendTenantInvite(selectedTenantManage);
-                  setSelectedTenantManage(null);
-                }}
-                className="w-full py-2 px-3 rounded-md text-xs font-medium bg-white border border-[#DDD8CC] text-[#16213A] hover:bg-[#F1EEE7] transition flex items-center justify-center gap-1.5"
-              >
-                <Mail className="w-3.5 h-3.5 text-[#0E6466]" />
-                <span>Send Admin Notice / Invite Email</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleToggleStatus(selectedTenantManage.id)}
-                className={`w-full py-2 px-3 rounded-md text-xs font-medium transition ${
-                  selectedTenantManage.status === 'Active'
-                    ? 'bg-[#FBE6E4] text-[#9B1C1C] border border-[#F7C6C2] hover:bg-[#f8d4d1]'
-                    : 'bg-[#E4F1E8] text-[#1D5E3A] border border-[#C8E4D1] hover:bg-[#d5ebd9]'
-                }`}
-              >
-                {selectedTenantManage.status === 'Active' ? 'Suspend Tenant Access' : 'Reactivate Tenant'}
-              </button>
-            </div>
-          </div>
-        </Modal>
       )}
-    </div>
+
+      {analyticsError && <ErrorBanner message={analyticsError} />}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <MetricCard label="Institutions" value={analytics ? totalCounts(analytics.institutions) : '—'} />
+        <MetricCard label="Startups" value={analytics ? totalCounts(analytics.startups) : '—'} />
+        <MetricCard label="Grant programs" value={analytics ? totalCounts(analytics.grantPrograms) : '—'} />
+      </div>
+
+      <section className="overflow-hidden rounded-lg border border-[#DDD8CC] bg-white">
+        <div className="flex flex-col gap-3 border-b border-[#EEEAE2] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-medium text-[#16213A]">Institutions</h2>
+            <p className="mt-1 text-[11px] text-[#5A6275]">
+              Showing page {pagination.page} of {totalPages} · {pagination.total} total
+            </p>
+          </div>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Filter this page"
+            aria-label="Filter institutions on this page"
+            className="rounded-md border border-[#DDD8CC] px-3 py-2 text-xs"
+          />
+        </div>
+
+        {isLoading ? (
+          <p className="p-6 text-sm text-[#5A6275]">Loading institutions...</p>
+        ) : error ? (
+          <p className="p-6 text-sm text-[#5A6275]">Institution results are unavailable.</p>
+        ) : filteredInstitutions.length === 0 ? (
+          <p className="p-6 text-sm text-[#5A6275]">
+            {institutions.length === 0 ? 'No institutions have been provisioned.' : 'No institutions on this page match your filter.'}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[42rem] text-left text-xs">
+              <thead className="bg-[#F1EEE7] text-[#5A6275]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Institution</th>
+                  <th className="px-4 py-3 font-semibold">Country</th>
+                  <th className="px-4 py-3 font-semibold">Created</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Update status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEEAE2]">
+                {filteredInstitutions.map((institution) => {
+                  const selectedStatus = statusDrafts[institution._id] ?? institution.status;
+                  return (
+                    <tr key={institution._id}>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-[#16213A]">{institution.name}</div>
+                        <div className="mt-1 font-mono text-[10px] text-[#5A6275]">{institution.slug}</div>
+                      </td>
+                      <td className="px-4 py-3 text-[#5A6275]">{institution.country}</td>
+                      <td className="px-4 py-3 text-[#5A6275]">
+                        {new Date(institution.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusPill status={institution.status} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={selectedStatus}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              if (value === 'active' || value === 'suspended' || value === 'closed') {
+                                setStatusDrafts((current) => ({ ...current, [institution._id]: value }));
+                              }
+                            }}
+                            aria-label={`Set status for ${institution.name}`}
+                            className="rounded border border-[#DDD8CC] bg-white px-2 py-1"
+                          >
+                            <option value="active">Active</option>
+                            <option value="suspended">Suspended</option>
+                            <option value="closed">Closed</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => void handleStatusUpdate(institution)}
+                            disabled={selectedStatus === institution.status || busyInstitutionId === institution._id}
+                            className="rounded bg-[#0E6466] px-2 py-1 text-white disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {busyInstitutionId === institution._id ? 'Saving' : 'Save'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between border-t border-[#EEEAE2] p-3">
+          <button
+            type="button"
+            disabled={page <= 1 || isLoading}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+            className="rounded border border-[#DDD8CC] px-3 py-1.5 text-xs disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <span className="text-[11px] text-[#5A6275]">Page {page} / {totalPages}</span>
+          <button
+            type="button"
+            disabled={page >= totalPages || isLoading}
+            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+            className="rounded border border-[#DDD8CC] px-3 py-1.5 text-xs disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </section>
+    </PageFrame>
   );
 };
+
+const PlatformHealthPage: React.FC = () => {
+  const { accessToken } = useApp();
+  const [health, setHealth] = useState<PlatformHealth | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    setIsLoading(true);
+    setError(null);
+    getPlatformHealth(accessToken)
+      .then((result) => {
+        if (active) setHealth(result);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(getErrorMessage(requestError, 'Could not load platform health.'));
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, refreshKey]);
+
+  return (
+    <PageFrame title="Platform health">
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-sm text-[#5A6275]">Live service and database health reported by the platform API.</p>
+        <button
+          type="button"
+          onClick={() => setRefreshKey((current) => current + 1)}
+          disabled={isLoading}
+          className="inline-flex items-center gap-2 rounded-md border border-[#DDD8CC] bg-white px-3 py-2 text-xs disabled:opacity-50"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh
+        </button>
+      </div>
+      {error && <ErrorBanner message={error} />}
+      {isLoading ? (
+        <p className="rounded-lg border border-[#DDD8CC] bg-white p-5 text-sm text-[#5A6275]">Checking platform health...</p>
+      ) : health ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <MetricCard label="Service status" value={health.status} />
+          <MetricCard label="Database" value={health.database} />
+          <MetricCard label="Uptime" value={`${health.uptimeSeconds.toLocaleString()} sec`} />
+          <MetricCard label="Last checked" value={new Date(health.checkedAt).toLocaleString()} />
+        </div>
+      ) : (
+        <p className="rounded-lg border border-[#DDD8CC] bg-white p-5 text-sm text-[#5A6275]">
+          Health status is unavailable.
+        </p>
+      )}
+    </PageFrame>
+  );
+};
+
+const PlatformAuditPage: React.FC = () => {
+  const { accessToken } = useApp();
+  const [events, setEvents] = useState<PlatformAuditEvent[]>([]);
+  const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: PAGE_SIZE, total: 0 });
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    setIsLoading(true);
+    setError(null);
+    listPlatformAuditEvents(accessToken, page, PAGE_SIZE)
+      .then((result) => {
+        if (!active) return;
+        setEvents(result.events);
+        setPagination(result.pagination);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(getErrorMessage(requestError, 'Could not load platform audit events.'));
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, page, refreshKey]);
+
+  const totalPages = Math.max(1, Math.ceil(pagination.total / PAGE_SIZE));
+
+  return (
+    <PageFrame title="Platform audit log">
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-sm text-[#5A6275]">Platform-scoped events returned by the audit API.</p>
+        <button
+          type="button"
+          onClick={() => setRefreshKey((current) => current + 1)}
+          disabled={isLoading}
+          className="inline-flex items-center gap-2 rounded-md border border-[#DDD8CC] bg-white px-3 py-2 text-xs disabled:opacity-50"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh
+        </button>
+      </div>
+      {error && <ErrorBanner message={error} />}
+      {isLoading ? (
+        <p className="rounded-lg border border-[#DDD8CC] bg-white p-5 text-sm text-[#5A6275]">Loading audit events...</p>
+      ) : events.length === 0 ? (
+        <p className="rounded-lg border border-[#DDD8CC] bg-white p-5 text-sm text-[#5A6275]">
+          No platform audit events are available.
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-[#DDD8CC] bg-white">
+          <table className="w-full min-w-[42rem] text-left text-xs">
+            <thead className="bg-[#F1EEE7] text-[#5A6275]">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Time</th>
+                <th className="px-4 py-3 font-semibold">Action</th>
+                <th className="px-4 py-3 font-semibold">Entity</th>
+                <th className="px-4 py-3 font-semibold">Actor ID</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEEAE2]">
+              {events.map((event) => (
+                <tr key={event._id}>
+                  <td className="px-4 py-3 text-[#5A6275]">{new Date(event.createdAt).toLocaleString()}</td>
+                  <td className="px-4 py-3 font-medium text-[#16213A]">{event.action}</td>
+                  <td className="px-4 py-3 text-[#5A6275]">
+                    {event.entityType}{event.entityId ? ` · ${event.entityId}` : ''}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[10px] text-[#5A6275]">{event.actor ?? 'System'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          disabled={page <= 1 || isLoading}
+          onClick={() => setPage((current) => Math.max(1, current - 1))}
+          className="rounded border border-[#DDD8CC] bg-white px-3 py-1.5 text-xs disabled:opacity-40"
+        >
+          Previous
+        </button>
+        <span className="text-[11px] text-[#5A6275]">
+          Page {page} / {totalPages} · {pagination.total} events
+        </span>
+        <button
+          type="button"
+          disabled={page >= totalPages || isLoading}
+          onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+          className="rounded border border-[#DDD8CC] bg-white px-3 py-1.5 text-xs disabled:opacity-40"
+        >
+          Next
+        </button>
+      </div>
+    </PageFrame>
+  );
+};
+
+const PageFrame: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <div className="mx-auto max-w-6xl space-y-5">
+    <header>
+      <h1 className="text-3xl font-serif text-[#16213A]">{title}</h1>
+    </header>
+    {children}
+  </div>
+);
+
+const MetricCard: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
+  <div className="rounded-lg border border-[#DDD8CC] bg-white p-4">
+    <p className="flex items-center gap-2 text-xs text-[#5A6275]">
+      {label === 'Service status' ? <Activity className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
+      {label}
+    </p>
+    <p className="mt-2 break-words text-xl font-medium capitalize text-[#16213A]">{value}</p>
+  </div>
+);
+
+const StatusPill: React.FC<{ status: InstitutionStatus }> = ({ status }) => (
+  <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium capitalize ${
+    status === 'active'
+      ? 'bg-[#E4F1E8] text-[#1D5E3A]'
+      : status === 'suspended'
+        ? 'bg-[#FFF4D6] text-[#7A4A00]'
+        : 'bg-[#FBE6E4] text-[#9B1C1C]'
+  }`}>
+    {status}
+  </span>
+);
+
+const ErrorBanner: React.FC<{ message: string }> = ({ message }) => (
+  <div role="alert" className="rounded-lg border border-[#F7C6C2] bg-[#FBE6E4] p-3 text-xs text-[#9B1C1C]">
+    {message}
+  </div>
+);
+
+const NoticeBanner: React.FC<{ message: string }> = ({ message }) => (
+  <div role="status" className="rounded-lg border border-[#C8E4D1] bg-[#E4F1E8] p-3 text-xs text-[#1D5E3A]">
+    {message}
+  </div>
+);

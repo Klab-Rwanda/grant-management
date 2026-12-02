@@ -2,40 +2,11 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { AppLayout } from './components/layout/AppLayout';
+import { DataUnavailablePage } from './components/common/DataUnavailablePage';
 import { LandingPage } from './pages/LandingPage';
-
-// Auth pages
-import { LoginPage, RegisterPage, ForgotPasswordPage } from './pages/auth/AuthPages';
-
-// Startup Workspace pages (Matching A-01, A-02, A-03, A-04)
-import { StartupDashboard } from './pages/startup/StartupDashboard';
-import { ChartOfAccountsPage } from './pages/startup/ChartOfAccountsPage';
-import { JournalEntriesPage } from './pages/startup/JournalEntriesPage';
-import { GeneralLedgerPage } from './pages/startup/GeneralLedgerPage';
-import { BurnAndRunwayPage } from './pages/startup/BurnAndRunwayPage';
-import { ActivityLogPage } from './pages/startup/ActivityLogPage';
-import { BudgetManagement } from './pages/startup/BudgetManagement';
-import { GrantsOverview, GrantDetailPage } from './pages/startup/GrantsOverview';
-import { TrancheManagement } from './pages/startup/TrancheManagement';
-import { EvidenceVault } from './pages/startup/EvidenceVault';
-import { Milestones } from './pages/startup/Milestones';
-import { SubmissionCenter } from './pages/startup/SubmissionCenter';
-import { FinancialReports, NotificationsPage } from './pages/startup/ReportsAndNotifications';
-
+import { LoginPage, RegisterPage } from './pages/auth/AuthPages';
 import { OnboardingWizard } from './pages/auth/OnboardingWizard';
 import { TeamRolesPage } from './pages/startup/TeamRolesPage';
-import { BankImportPage } from './pages/startup/BankImportPage';
-import { IntegrationsPage } from './pages/startup/IntegrationsPage';
-import { GrantOfferAcceptancePage } from './pages/startup/GrantOfferAcceptancePage';
-import { AccountingLedger } from './pages/startup/AccountingLedger.tsx';
-import { InstitutionDashboard } from './pages/institution/InstitutionDashboard';
-import { GrantPrograms, ProgramDetail, StartupPortfolio } from './pages/institution/ProgramsAndPortfolio';
-import { FinancialReviewCenter, ApprovalManagement } from './pages/institution/ReviewAndApproval';
-import { DisbursementReconciliation } from './pages/institution/DisbursementReconciliation';
-import { SLARulesPage } from './pages/institution/SLARulesPage';
-import { CreateGrantProgram, GrantSetupWizard } from './pages/institution/GrantSetupWizard';
-
-// Admin Workspace pages
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 
 export const App: React.FC = () => {
@@ -49,54 +20,55 @@ export const App: React.FC = () => {
           {/* Auth Routes */}
           <Route path="/auth/login" element={<LoginPage />} />
           <Route path="/auth/register" element={<RegisterPage />} />
-          <Route path="/auth/forgot" element={<ForgotPasswordPage />} />
+          <Route path="/auth/forgot" element={<DataUnavailablePage title="Password reset" />} />
           <Route path="/auth/onboarding" element={<OnboardingWizard />} />
 
-          {/* Startup Workspace Routes */}
+          {/* Startup routes without backend data use explicit empty states. */}
           <Route path="/startup" element={<AppLayout title="Dashboard" breadcrumbs={['Dashboard']} />}>
-            <Route path="dashboard" element={<StartupDashboard />} />
-            <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
-            <Route path="journal" element={<JournalEntriesPage />} />
-            <Route path="accounting-ledger" element={<AccountingLedger />} />
-            <Route path="ledger" element={<GeneralLedgerPage />} />
-            <Route path="budgets" element={<BudgetManagement />} />
-            <Route path="burn-runway" element={<BurnAndRunwayPage />} />
-            <Route path="activity-log" element={<ActivityLogPage />} />
-            <Route path="grants" element={<GrantsOverview />} />
-            <Route path="grants/:id" element={<GrantDetailPage />} />
-            <Route path="grant-offer" element={<GrantOfferAcceptancePage />} />
-            <Route path="tranches" element={<TrancheManagement />} />
-            <Route path="evidence" element={<EvidenceVault />} />
-            <Route path="milestones" element={<Milestones />} />
-            <Route path="submissions" element={<SubmissionCenter />} />
-            <Route path="reports" element={<FinancialReports />} />
-            <Route path="notifications" element={<NotificationsPage />} />
-            <Route path="bank-import" element={<BankImportPage />} />
+            <Route index element={<Navigate to="/startup/dashboard" replace />} />
+            <Route path="dashboard" element={<DataUnavailablePage title="Startup dashboard" />} />
+            <Route path="chart-of-accounts" element={<DataUnavailablePage title="Chart of accounts" />} />
+            <Route path="journal" element={<DataUnavailablePage title="Journal entries" />} />
+            <Route path="accounting-ledger" element={<DataUnavailablePage title="Accounting ledger" />} />
+            <Route path="ledger" element={<DataUnavailablePage title="General ledger" />} />
+            <Route path="budgets" element={<DataUnavailablePage title="Budget vs actuals" />} />
+            <Route path="burn-runway" element={<DataUnavailablePage title="Burn and runway" />} />
+            <Route path="activity-log" element={<DataUnavailablePage title="Activity log" />} />
+            <Route path="grants" element={<DataUnavailablePage title="Grants" />} />
+            <Route path="grants/:id" element={<DataUnavailablePage title="Grant details" />} />
+            <Route path="grant-offer" element={<DataUnavailablePage title="Grant offer" />} />
+            <Route path="tranches" element={<DataUnavailablePage title="Tranches" />} />
+            <Route path="evidence" element={<DataUnavailablePage title="Evidence vault" />} />
+            <Route path="milestones" element={<DataUnavailablePage title="Milestones" />} />
+            <Route path="submissions" element={<DataUnavailablePage title="Submissions" />} />
+            <Route path="reports" element={<DataUnavailablePage title="Reports" />} />
+            <Route path="notifications" element={<DataUnavailablePage title="Notifications" />} />
+            <Route path="bank-import" element={<DataUnavailablePage title="Bank import" />} />
             <Route path="team" element={<TeamRolesPage />} />
-            <Route path="integrations" element={<IntegrationsPage />} />
+            <Route path="integrations" element={<DataUnavailablePage title="Integrations" />} />
           </Route>
 
-          {/* Institution Workspace Routes */}
+          {/* Institution APIs are not available yet. */}
           <Route path="/institution" element={<AppLayout title="Institution Workspace" breadcrumbs={['Programs']} />}>
-            <Route path="dashboard" element={<InstitutionDashboard />} />
-            <Route path="programs" element={<GrantPrograms />} />
-            <Route path="programs/new" element={<CreateGrantProgram />} />
-            <Route path="programs/setup-grant" element={<GrantSetupWizard />} />
-            <Route path="programs/:id" element={<ProgramDetail />} />
-            <Route path="startups" element={<StartupPortfolio />} />
-            <Route path="reviews" element={<FinancialReviewCenter />} />
-            <Route path="reviews/detail" element={<ApprovalManagement />} />
-            <Route path="reviews/:id" element={<ApprovalManagement />} />
-            <Route path="approvals" element={<ApprovalManagement />} />
-            <Route path="reconciliation" element={<DisbursementReconciliation />} />
-            <Route path="sla-rules" element={<SLARulesPage />} />
-            <Route path="team" element={<TeamRolesPage />} />
-            <Route path="notifications" element={<NotificationsPage />} />
-            <Route path="reports" element={<FinancialReports />} />
+            <Route index element={<DataUnavailablePage title="Institution workspace" />} />
+            <Route path="dashboard" element={<DataUnavailablePage title="Institution dashboard" />} />
+            <Route path="programs" element={<DataUnavailablePage title="Grant programs" />} />
+            <Route path="programs/new" element={<DataUnavailablePage title="Create grant program" />} />
+            <Route path="programs/setup-grant" element={<DataUnavailablePage title="Grant setup" />} />
+            <Route path="programs/:id" element={<DataUnavailablePage title="Program details" />} />
+            <Route path="startups" element={<DataUnavailablePage title="Startup portfolio" />} />
+            <Route path="reviews" element={<DataUnavailablePage title="Review queue" />} />
+            <Route path="reviews/detail" element={<DataUnavailablePage title="Review details" />} />
+            <Route path="reviews/:id" element={<DataUnavailablePage title="Review details" />} />
+            <Route path="approvals" element={<DataUnavailablePage title="Approvals" />} />
+            <Route path="reconciliation" element={<DataUnavailablePage title="Disbursement reconciliation" />} />
+            <Route path="sla-rules" element={<DataUnavailablePage title="SLA rules" />} />
+            <Route path="team" element={<DataUnavailablePage title="Institution team" />} />
+            <Route path="notifications" element={<DataUnavailablePage title="Notifications" />} />
+            <Route path="reports" element={<DataUnavailablePage title="Reports" />} />
           </Route>
 
-          {/* Admin Workspace Routes */}
-          <Route path="/admin" element={<AppLayout title="Platform Governance" breadcrumbs={['Platform governance']} />}>
+          <Route path="/admin" element={<AppLayout title="Platform Governance" breadcrumbs={['Platform governance']} platformAdminOnly />}>
             <Route index element={<Navigate to="/admin/tenants" replace />} />
             <Route path="dashboard" element={<Navigate to="/admin/tenants" replace />} />
             <Route path="tenants" element={<AdminDashboard activeTab="tenants" />} />

@@ -270,6 +270,14 @@ export const SubmissionCenter: React.FC = () => {
     },
   ];
 
+  if (!activeGrant) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+        No grant data is available yet.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>

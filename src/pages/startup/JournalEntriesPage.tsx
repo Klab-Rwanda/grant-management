@@ -70,16 +70,16 @@ export const JournalEntriesPage: React.FC = () => {
   const { addTransaction, transactions, documents, budgetCategories, activeGrant, tranches, formatMoney } = useApp();
 
   const activeTranches = tranches.filter(
-    (tranche) => tranche.grantId === activeGrant.id && (tranche.status === 'ACTIVE' || tranche.status === 'DRAFT')
+    (tranche) => activeGrant !== null && tranche.grantId === activeGrant.id && (tranche.status === 'ACTIVE' || tranche.status === 'DRAFT')
   );
 
   const [entryDate, setEntryDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [reference, setReference] = useState('INV-2026-0441');
-  const [description, setDescription] = useState('Soil probes batch #4 — supplier invoice');
-  const [merchant, setMerchant] = useState('Highland Agri Supply');
+  const [reference, setReference] = useState('');
+  const [description, setDescription] = useState('');
+  const [merchant, setMerchant] = useState('');
   const [amount, setAmount] = useState<number>(0);
-  const [account, setAccount] = useState('1500 Equipment');
-  const [category, setCategory] = useState(budgetCategories[0]?.name ?? 'R&D Equipment');
+  const [account, setAccount] = useState('');
+  const [category, setCategory] = useState(budgetCategories[0]?.name ?? '');
   const [trancheId, setTrancheId] = useState(activeTranches[0]?.id ?? '');
   const [selectedEvidenceId, setSelectedEvidenceId] = useState('');
   const [apiState, setApiState] = useState<ApiState>('idle');
@@ -91,7 +91,7 @@ export const JournalEntriesPage: React.FC = () => {
   const selectedEvidence = documents.find((document) => document.id === selectedEvidenceId);
   const selectedBudget = budgetCategories.find((item) => item.name === category);
   const budgetRemaining = selectedBudget ? selectedBudget.allocated - selectedBudget.actualSpent : 0;
-  const isEligibleCategory = activeGrant.eligibleCategories.includes(category);
+  const isEligibleCategory = activeGrant?.eligibleCategories.includes(category) ?? false;
   const selectedTranche = tranches.find((tranche) => tranche.id === trancheId);
 
   const resetApiState = () => {
@@ -127,7 +127,7 @@ export const JournalEntriesPage: React.FC = () => {
     ...(!reference.trim() ? ['Enter an invoice or reference number.'] : []),
     ...(description.trim().length < 3 ? ['Enter a clear expense description.'] : []),
     ...(!(amount > 0) ? ['Enter an amount greater than zero.'] : []),
-    ...(!isEligibleCategory ? [`${category} is not eligible under ${activeGrant.programName}.`] : []),
+    ...(!isEligibleCategory ? [`${category || 'This category'} is not eligible under ${activeGrant?.programName ?? 'an active grant'}.`] : []),
     ...(!selectedEvidence ? ['Choose a verified receipt from the evidence vault.'] : []),
     ...(selectedEvidence && Math.abs(selectedEvidence.amount - amount) > 0.01
       ? [`Evidence amount ${formatMoney(selectedEvidence.amount)} does not match the expense amount.`]
@@ -167,6 +167,10 @@ export const JournalEntriesPage: React.FC = () => {
 
   const handlePost = async () => {
     if (!canPost || !validationResult) return;
+    if (!activeGrant) {
+      setApiError('Select an active grant before posting an expense.');
+      return;
+    }
 
     setApiState('posting');
     setApiError(null);
@@ -202,6 +206,14 @@ export const JournalEntriesPage: React.FC = () => {
     { label: 'Tranche tagged', ok: Boolean(trancheId), detail: selectedTranche ? `Tranche #${selectedTranche.trancheNumber}` : 'No tranche selected' },
     { label: 'Budget available', ok: amount <= budgetRemaining, detail: `$${budgetRemaining.toLocaleString()} remaining` },
   ];
+
+  if (!activeGrant) {
+    return (
+      <div className="rounded-xl border border-[#DDD8CC] bg-white p-8 text-center text-sm text-[#5A6275]">
+        No grant data is available yet.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
