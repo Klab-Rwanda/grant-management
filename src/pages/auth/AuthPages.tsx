@@ -88,11 +88,11 @@ export const LoginPage: React.FC = () => {
             </h2>
           </div>
 
-          {/* Quick Workspace Bar */}
+          {/* Demo quick-access */}
           <div className="p-3 bg-white border border-[#DDD8CC] rounded-lg shadow-ledger space-y-2">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#5A6275] block flex items-center gap-1">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#5A6275] flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-[#0E6466]" />
-              Workspace Switch:
+              Demo — sign in as:
             </span>
             <div className="grid grid-cols-3 gap-2">
               <button
@@ -100,21 +100,21 @@ export const LoginPage: React.FC = () => {
                 onClick={() => handleQuickPersona('STARTUP_FOUNDER')}
                 className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
               >
-                Startup (Amani)
+                Startup founder
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickPersona('INSTITUTION_OFFICER')}
                 className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
               >
-                Reviewer (David)
+                Institution officer
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickPersona('PLATFORM_ADMIN')}
-                className="py-1.5 px-2 bg-[#F1EEE7] hover:bg-[#EAE6DE] rounded text-[11px] font-medium text-[#16213A] text-center border border-[#DDD8CC]"
+                className="py-1.5 px-2 bg-[#16213A] hover:bg-[#0F1A2E] rounded text-[11px] font-medium text-white text-center border border-[#16213A]"
               >
-                Admin (Sara)
+                Platform admin
               </button>
             </div>
           </div>

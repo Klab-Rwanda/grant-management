@@ -1,682 +1,538 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  ArrowUpRight,
   CheckCircle2,
-  ChevronRight,
-  ClipboardCheck,
-  FileCheck2,
-  FileText,
-  Landmark,
-  LayoutDashboard,
-  Lock,
   Menu,
-  ReceiptText,
-  ShieldCheck,
-  Wallet,
   X,
-  type LucideIcon,
+  Shield,
+  FileText,
+  TrendingUp,
+  Users,
+  ChevronDown,
+  Star,
+  Zap,
+  Lock,
+  BarChart3,
+  ClipboardList,
+  Wallet,
+  Building2,
 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { UserRole } from '../types';
 
-type PreviewKey = 'overview' | 'evidence' | 'review';
+// ─── Nav ────────────────────────────────────────────────────────────────────
 
-const previewTabs: { key: PreviewKey; label: string }[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'evidence', label: 'Evidence' },
-  { key: 'review', label: 'Review' },
+const NAV_LINKS = [
+  { label: 'Features', href: '#features' },
+  { label: 'How it works', href: '#how-it-works' },
+  { label: "Who it's for", href: '#roles' },
 ];
 
-const workflowSteps: {
-  label: string;
-  title: string;
-  description: string;
-  details: string[];
-  icon: LucideIcon;
-}[] = [
+// ─── Data ────────────────────────────────────────────────────────────────────
+
+const FEATURES = [
   {
-    label: 'Plan',
-    title: 'Structure the award before work begins',
-    description:
-      'Set budget categories, milestones and tranche schedules against the grant agreement, with one shared reference for both sides.',
-    details: ['Budget categories mapped to eligible costs', 'Milestones and tranche dates agreed upfront', 'Funder and founder see the same plan'],
+    icon: Wallet,
+    title: 'Grant-aware ledger',
+    description: 'Every expense is tagged to a grant and tranche the moment it is recorded. No reconstruction at submission time.',
+    color: 'bg-[#E5EEF9] text-[#1E4E8C]',
+  },
+  {
+    icon: Shield,
+    title: 'Evidence vault',
+    description: 'Upload receipts once, link them to line items, and get readiness checks before you submit a tranche package.',
+    color: 'bg-[#E4F1E8] text-[#1D5E3A]',
+  },
+  {
+    icon: ClipboardList,
+    title: 'Milestone tracking',
+    description: 'Set deliverables against each tranche. Reviewers see the same milestones founders are working toward.',
+    color: 'bg-[#FBF0D9] text-[#7A4A00]',
+  },
+  {
+    icon: BarChart3,
+    title: 'Budget vs actuals',
+    description: 'Live spend against each budget category. Over-cap warnings surface before they become a submission problem.',
+    color: 'bg-[#F3E8FF] text-[#6B21A8]',
+  },
+  {
     icon: FileText,
+    title: 'Tranche submissions',
+    description: 'Package line items, sign off, and submit to your funder — all from one workspace with a full audit trail.',
+    color: 'bg-[#FBE6E4] text-[#9B1C1C]',
   },
   {
-    label: 'Record',
-    title: 'Post transactions directly against the grant',
-    description:
-      'Every expense is tagged to a grant and tranche as it is recorded, so spend never has to be reconstructed at submission time.',
-    details: ['Journal entries with grant tagging', 'Burn and runway kept current', 'General ledger stays reconciled'],
+    icon: TrendingUp,
+    title: 'Disbursement & reconciliation',
+    description: 'Funders approve, release and reconcile disbursements. Startups see the inflow posted to their ledger automatically.',
+    color: 'bg-[#E5EEF9] text-[#0E6466]',
+  },
+];
+
+const STEPS = [
+  {
+    number: '01',
+    title: 'Create your startup',
+    description: 'Register, set up your organisation profile, and invite your finance team. Your workspace is ready in minutes.',
+  },
+  {
+    number: '02',
+    title: 'Accept a grant offer',
+    description: 'Review the award terms, accept the grant offer, and see your tranche schedule and budget categories pre-loaded.',
+  },
+  {
+    number: '03',
+    title: 'Record expenses & evidence',
+    description: 'Post journal entries tagged to your grant. Upload receipts and link them to the right line items as you go.',
+  },
+  {
+    number: '04',
+    title: 'Submit & get paid',
+    description: 'When a tranche is ready, submit the package. Your funder reviews, approves, and the disbursement closes the loop.',
+  },
+];
+
+const ROLES = [
+  {
     icon: Wallet,
+    label: 'Startup founder',
+    headline: 'Claim funds with confidence',
+    description: 'Manage your grant ledger, track milestones, gather evidence and submit each tranche from one clear workspace.',
+    perks: ['Live tranche readiness score', 'Evidence linked to every entry', 'Budget cap warnings before submission'],
+    cta: 'Start as a founder',
+    href: '/auth/register',
+    accent: '#0E6466',
+    bg: 'bg-[#F0FAFA]',
+    border: 'border-[#0E6466]',
   },
   {
-    label: 'Evidence',
-    title: 'Keep receipts attached to the claim',
-    description:
-      'Upload documents once, link them to the right line items and resolve gaps before a package is sent for review.',
-    details: ['One evidence vault per workspace', 'Duplicate detection on upload', 'Readiness checks before submission'],
-    icon: ReceiptText,
+    icon: Building2,
+    label: 'Institution officer',
+    headline: 'Review with full context',
+    description: 'See every line item, receipt and milestone the startup submitted. Apply decision codes and release disbursements.',
+    perks: ['Shared review queue', 'Reason-coded decisions', 'Portfolio-level reporting'],
+    cta: 'Start as a reviewer',
+    href: '/auth/register',
+    accent: '#1E4E8C',
+    bg: 'bg-[#F0F4FF]',
+    border: 'border-[#1E4E8C]',
   },
   {
-    label: 'Release',
-    title: 'Review, approve and reconcile with confidence',
-    description:
-      'Officers review the same line items the founder submitted, then approvals and disbursements close the loop in the ledger.',
-    details: ['Line-item review with reason codes', 'Committee sign-off and audit trail', 'Disbursement reconciliation in one place'],
-    icon: ClipboardCheck,
+    icon: Shield,
+    label: 'Platform admin',
+    headline: 'Govern the whole ecosystem',
+    description: 'Provision institutions and startups, monitor platform health, and inspect the append-only audit log.',
+    perks: ['Tenant provisioning', 'Platform health dashboard', 'Append-only audit history'],
+    cta: 'Admin sign in',
+    href: '/auth/login',
+    accent: '#16213A',
+    bg: 'bg-[#F1EEE7]',
+    border: 'border-[#16213A]',
   },
 ];
 
-const roleCards: {
-  role: UserRole;
-  tab: string;
-  short: string;
-  title: string;
-  description: string;
-  points: string[];
-  destination: string;
-  icon: LucideIcon;
-}[] = [
+const STATS = [
+  { value: '100%', label: 'Traceable spend' },
+  { value: '3×', label: 'Faster tranche submissions' },
+  { value: '0', label: 'Spreadsheets needed' },
+  { value: '1', label: 'Shared source of truth' },
+];
+
+const FAQS = [
   {
-    role: 'STARTUP_FOUNDER',
-    tab: 'Startup founder',
-    short: 'Claim funds with proof',
-    title: 'A finance workspace built around your grant',
-    description:
-      'Manage the ledger, track runway, gather evidence and submit each tranche from one calm view of what is still required.',
-    points: ['Live tranche readiness', 'Evidence linked to entries', 'Clear runway and burn'],
-    destination: '/startup/dashboard',
-    icon: Wallet,
+    q: 'Do I need an invitation to sign up?',
+    a: 'Startups and institution officers are invited by a workspace admin. Platform admins are provisioned separately. If you have an invitation code, use it during registration.',
   },
   {
-    role: 'INSTITUTION_OFFICER',
-    tab: 'Institution officer',
-    short: 'Review with clarity',
-    title: 'Oversight without chasing spreadsheets',
-    description:
-      'Review submissions line by line, apply consistent decision codes and move approved disbursements through reconciliation.',
-    points: ['Shared review queue', 'Reason-coded decisions', 'Portfolio-level reporting'],
-    destination: '/institution/dashboard',
-    icon: Landmark,
+    q: 'Can multiple team members access the same workspace?',
+    a: 'Yes. You can invite finance leads, operations staff, reviewers and auditors — each with their own role and permission scope.',
   },
   {
-    role: 'PLATFORM_ADMIN',
-    tab: 'Platform admin',
-    short: 'Govern the whole system',
-    title: 'Control access, templates and accountability',
-    description:
-      'Provision tenants, monitor platform health and inspect the append-only audit log that records every material action.',
-    points: ['Tenant provisioning', 'Schema and templates', 'Append-only audit history'],
-    destination: '/admin/tenants',
-    icon: ShieldCheck,
+    q: 'Is the audit log tamper-proof?',
+    a: 'Every status change, approval and disbursement is written to an append-only audit log. No one — including admins — can edit or delete entries.',
+  },
+  {
+    q: 'What currencies are supported?',
+    a: 'Grant Ledger supports USD and FRW with live FX conversion. Your functional currency is set at the grant level.',
   },
 ];
 
-const controlItems: { title: string; description: string; note: string; icon: LucideIcon }[] = [
-  {
-    title: 'Traceable by design',
-    description: 'Every figure connects back to an entry, a document and a named decision.',
-    note: 'LINE-LEVEL PROVENANCE',
-    icon: FileCheck2,
-  },
-  {
-    title: 'Role-based by default',
-    description: 'Founders, reviewers and administrators only see the work their role requires.',
-    note: 'SCOPED WORKSPACES',
-    icon: Lock,
-  },
-  {
-    title: 'Ready for inspection',
-    description: 'Status changes are recorded in order, with context that an auditor can follow.',
-    note: 'APPEND-ONLY HISTORY',
-    icon: ClipboardCheck,
-  },
-];
+// ─── Sub-components ──────────────────────────────────────────────────────────
 
-const BrandMark: React.FC = () => (
+const BrandMark: React.FC<{ light?: boolean }> = ({ light }) => (
   <Link to="/" className="flex items-center gap-2.5" aria-label="Grant Ledger home">
-    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-sidebar font-serif text-sm text-white">
+    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0E6466] text-white font-bold text-sm">
       G
     </span>
-    <span className="text-sm font-semibold tracking-tight text-ink">Grant Ledger</span>
+    <span className={`text-sm font-semibold tracking-tight ${light ? 'text-white' : 'text-[#16213A]'}`}>
+      Grant Ledger
+    </span>
   </Link>
 );
 
-const SectionHeading: React.FC<{
-  eyebrow: string;
-  title: string;
-  description: string;
-}> = ({ eyebrow, title, description }) => (
-  <div className="max-w-2xl">
-    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">{eyebrow}</p>
-    <h2 className="mt-3 text-3xl leading-tight text-ink sm:text-4xl">{title}</h2>
-    <p className="mt-4 text-sm leading-relaxed text-ink-2">{description}</p>
-  </div>
-);
-
-const OverviewPreview: React.FC = () => (
-  <div className="space-y-3">
-    <div className="rounded-lg bg-bg p-4">
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">Available grant balance</p>
-      <div className="mt-1 flex items-end justify-between gap-3">
-        <span className="font-mono text-2xl text-ink">$120,000.00</span>
-        <span className="text-[10px] text-status-success">2 active tranches</span>
-      </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-pill bg-border">
-        <div className="h-full w-[68%] rounded-pill bg-accent" />
-      </div>
-      <div className="mt-2 flex justify-between font-mono text-[10px] text-ink-3">
-        <span>$81,600 released</span>
-        <span>68%</span>
-      </div>
-    </div>
-    <div className="grid grid-cols-2 gap-3">
-      {[
-        { label: 'Cash on hand', value: '$89,600' },
-        { label: 'Net burn / month', value: '$9,807' },
-      ].map((item) => (
-        <div key={item.label} className="rounded-lg border border-border p-3">
-          <p className="text-[10px] text-ink-3">{item.label}</p>
-          <p className="mt-1 font-mono text-base text-ink">{item.value}</p>
-        </div>
-      ))}
-    </div>
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-md bg-surface-2 text-accent">
-          <ReceiptText className="h-4 w-4" />
-        </span>
-        <span>
-          <span className="block text-xs font-medium text-ink">Equipment purchase</span>
-          <span className="block text-[10px] text-ink-3">Journal entry · 24 Oct</span>
-        </span>
-      </div>
-      <span className="font-mono text-xs text-ink">$4,200.00</span>
-    </div>
-  </div>
-);
-
-const EvidencePreview: React.FC = () => {
-  const documents = [
-    { name: 'Equipment invoice · Oct 24', status: 'Verified', verified: true },
-    { name: 'Lab consumables receipt', status: 'Verified', verified: true },
-    { name: 'Contractor invoice · M-3', status: 'Needs review', verified: false },
-    { name: 'Bank statement · October', status: 'Verified', verified: true },
-  ];
-
+const FaqItem: React.FC<{ q: string; a: string }> = ({ q, a }) => {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="space-y-3">
-      <div className="rounded-lg bg-bg p-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">Document readiness</p>
-          <span className="font-mono text-xs text-accent">7 / 8</span>
+    <div className="border border-[#DDD8CC] rounded-xl overflow-hidden">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-5 py-4 text-left bg-white hover:bg-[#F7F5F0] transition"
+      >
+        <span className="text-sm font-medium text-[#16213A]">{q}</span>
+        <ChevronDown className={`w-4 h-4 text-[#5A6275] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="px-5 pb-4 bg-white text-sm text-[#5A6275] leading-relaxed border-t border-[#DDD8CC]">
+          <p className="pt-3">{a}</p>
         </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-pill bg-border">
-          <div className="h-full w-[88%] rounded-pill bg-accent" />
-        </div>
-        <p className="mt-2 text-[10px] text-ink-3">One receipt is needed before this tranche can be submitted.</p>
-      </div>
-      <div className="space-y-2">
-        {documents.map((document) => (
-          <div
-            key={document.name}
-            className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5"
-          >
-            <div className="flex items-center gap-2.5">
-              <span
-                className={`flex h-7 w-7 items-center justify-center rounded-md ${
-                  document.verified ? 'bg-status-success-bg text-status-success' : 'bg-status-warning-bg text-status-warning'
-                }`}
-              >
-                <FileCheck2 className="h-3.5 w-3.5" />
-              </span>
-              <span className="text-xs text-ink">{document.name}</span>
-            </div>
-            <span className={`text-[10px] ${document.verified ? 'text-status-success' : 'text-status-warning'}`}>
-              {document.status}
-            </span>
-          </div>
-        ))}
-      </div>
+      )}
     </div>
   );
 };
 
-const ReviewPreview: React.FC = () => {
-  const lines = [
-    { item: 'Labor · Research lead', amount: '$12,000', state: 'Approved' },
-    { item: 'Equipment · Centrifuge', amount: '$4,200', state: 'Approved' },
-    { item: 'Consumables · Q4', amount: '$1,860', state: 'In review' },
-  ];
-
-  return (
-    <div className="space-y-3">
-      <div className="overflow-hidden rounded-lg border border-border">
-        <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-border bg-surface-2 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-3">
-          <span>Line item</span>
-          <span>Amount</span>
-          <span>Status</span>
-        </div>
-        {lines.map((line) => (
-          <div
-            key={line.item}
-            className="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-b border-border px-3 py-3 last:border-b-0"
-          >
-            <span className="text-[11px] text-ink">{line.item}</span>
-            <span className="font-mono text-[11px] text-ink">{line.amount}</span>
-            <span
-              className={`text-[10px] ${line.state === 'Approved' ? 'text-status-success' : 'text-status-warning'}`}
-            >
-              {line.state}
-            </span>
-          </div>
-        ))}
-      </div>
-      <div className="flex items-start gap-2.5 rounded-lg bg-status-success-bg p-3 text-status-success">
-        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-        <p className="text-[11px] leading-relaxed">2 of 3 line items cleared. Review completes when evidence is confirmed.</p>
-      </div>
-      <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
-        <span className="text-[10px] text-ink-3">Package SUB-T2-01</span>
-        <span className="font-mono text-[10px] text-accent">Due 04 Nov</span>
-      </div>
-    </div>
-  );
-};
+// ─── Main ────────────────────────────────────────────────────────────────────
 
 export const LandingPage: React.FC = () => {
-  const navigate = useNavigate();
-  const { switchRole } = useApp();
-
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [previewTab, setPreviewTab] = useState<PreviewKey>('overview');
-  const [activeStep, setActiveStep] = useState(0);
-  const [activeRole, setActiveRole] = useState<UserRole>('STARTUP_FOUNDER');
-
-  const selectedRole = roleCards.find((item) => item.role === activeRole) ?? roleCards[0];
-  const selectedStep = workflowSteps[activeStep];
-
-  const enterWorkspace = (role: UserRole, destination?: string) => {
-    switchRole(role);
-    navigate(destination ?? (role === 'STARTUP_FOUNDER' ? '/startup/dashboard' : role === 'INSTITUTION_OFFICER' ? '/institution/dashboard' : '/admin/tenants'));
-  };
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
-      <header className="sticky top-0 z-50 border-b border-border bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+    <div className="min-h-screen bg-[#F7F5F0] text-[#16213A] antialiased">
+
+      {/* ── Navbar ── */}
+      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-[#DDD8CC]">
+        <div className="mx-auto max-w-6xl px-5 h-16 flex items-center justify-between">
           <BrandMark />
-          <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
-            {[
-              { label: 'Platform', href: '#platform' },
-              { label: 'Workflow', href: '#workflow' },
-              { label: 'Roles', href: '#roles' },
-              { label: 'Controls', href: '#controls' },
-            ].map((item) => (
-              <a key={item.href} href={item.href} className="text-xs text-ink-2 transition hover:text-accent">
-                {item.label}
+
+          <nav className="hidden md:flex items-center gap-7">
+            {NAV_LINKS.map(l => (
+              <a key={l.href} href={l.href} className="text-sm text-[#3E4A63] hover:text-[#0E6466] transition font-medium">
+                {l.label}
               </a>
             ))}
           </nav>
-          <div className="hidden items-center gap-3 md:flex">
-            <Link to="/auth/login" className="text-xs font-medium text-ink-2 transition hover:text-accent">
+
+          <div className="hidden md:flex items-center gap-3">
+            <Link to="/auth/login" className="text-sm font-medium text-[#3E4A63] hover:text-[#0E6466] transition px-3 py-2">
               Sign in
             </Link>
-            <Link to="/auth/register" className="text-xs font-medium text-ink-2 transition hover:text-accent">
-              Create account
-            </Link>
-            <button
-              type="button"
-              onClick={() => enterWorkspace('STARTUP_FOUNDER')}
-              className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover"
+            <Link
+              to="/auth/register"
+              className="inline-flex items-center gap-2 bg-[#0E6466] hover:bg-[#0A4F51] text-white text-sm font-medium px-4 py-2 rounded-lg transition shadow-sm"
             >
-              Open demo <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
+              Get started <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
+
           <button
-            type="button"
-            onClick={() => setMobileOpen((open) => !open)}
-            className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-ink md:hidden"
-            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen(o => !o)}
+            className="md:hidden p-2 rounded-lg border border-[#DDD8CC] text-[#16213A]"
+            aria-label="Toggle menu"
           >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
+
         {mobileOpen && (
-          <div className="border-t border-border bg-surface px-6 py-4 md:hidden">
-            <nav className="flex flex-col gap-3" aria-label="Mobile navigation">
-              {[
-                { label: 'Platform', href: '#platform' },
-                { label: 'Workflow', href: '#workflow' },
-                { label: 'Roles', href: '#roles' },
-                { label: 'Controls', href: '#controls' },
-              ].map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="text-sm text-ink-2"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-            <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-4">
-              <Link to="/auth/login" className="text-sm font-medium text-ink-2">
+          <div className="md:hidden bg-white border-t border-[#DDD8CC] px-5 py-4 space-y-3">
+            {NAV_LINKS.map(l => (
+              <a key={l.href} href={l.href} onClick={() => setMobileOpen(false)} className="block text-sm font-medium text-[#3E4A63] py-1">
+                {l.label}
+              </a>
+            ))}
+            <div className="pt-3 border-t border-[#DDD8CC] flex flex-col gap-2">
+              <Link to="/auth/login" className="text-sm font-medium text-[#3E4A63] py-2 text-center border border-[#DDD8CC] rounded-lg">
                 Sign in
               </Link>
-              <Link to="/auth/register" className="text-sm font-medium text-ink-2">
-                Create account
+              <Link to="/auth/register" className="text-sm font-medium text-white bg-[#0E6466] py-2 text-center rounded-lg">
+                Get started
               </Link>
-              <button
-                type="button"
-                onClick={() => enterWorkspace('STARTUP_FOUNDER')}
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-xs font-medium text-white"
-              >
-                Open demo <ArrowRight className="h-3.5 w-3.5" />
-              </button>
             </div>
           </div>
         )}
       </header>
 
-      <main id="main">
-        <section id="platform" className="scroll-mt-24">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-pill border border-border bg-surface px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                One system for grant-funded work
-              </span>
-              <h1 className="mt-6 text-4xl leading-[1.08] text-ink sm:text-5xl lg:text-[3.6rem]">
-                Grant funding, <span className="text-accent">accounted for.</span>
-              </h1>
-              <p className="mt-6 max-w-xl text-sm leading-7 text-ink-2 sm:text-base">
-                Grant Ledger brings budgets, evidence, reviews and disbursements into one calm workspace. Founders claim
-                with confidence. Funders approve with proof.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => enterWorkspace('STARTUP_FOUNDER')}
-                  className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 text-sm font-medium text-white transition hover:bg-accent-hover"
-                >
-                  Explore the demo <ArrowRight className="h-4 w-4" />
-                </button>
-                <a
-                  href="#workflow"
-                  className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-5 py-3 text-sm font-medium text-ink transition hover:border-border-strong"
-                >
-                  See how it works
-                </a>
-              </div>
-              <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-ink-3">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-accent" /> Double-entry grant ledger
+      {/* ── Hero ── */}
+      <section className="relative overflow-hidden bg-[#16213A]">
+        {/* Background decoration */}
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[#0E6466]/20 rounded-full blur-[120px] translate-x-1/3 -translate-y-1/3" />
+          <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-[#1E4E8C]/20 rounded-full blur-[100px] -translate-x-1/3 translate-y-1/3" />
+        </div>
+
+        <div className="relative mx-auto max-w-6xl px-5 py-20 lg:py-28">
+          <div className="max-w-3xl">
+            {/* Badge */}
+            <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-4 py-1.5 mb-8">
+              <Zap className="w-3.5 h-3.5 text-[#8FD3D1]" />
+              <span className="text-xs font-medium text-[#CBD5E1] tracking-wide">Grant management, simplified</span>
+            </div>
+
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif font-normal text-white leading-[1.1] mb-6">
+              From grant award<br />
+              to <span className="text-[#8FD3D1]">reconciliation</span>,<br />
+              in one place.
+            </h1>
+
+            <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed mb-10 max-w-xl">
+              Grant Ledger gives startups and funders a shared workspace to manage budgets, evidence, milestones and disbursements — with a full audit trail built in.
+            </p>
+
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to="/auth/register"
+                className="inline-flex items-center gap-2 bg-[#0E6466] hover:bg-[#0A4F51] text-white font-medium px-6 py-3 rounded-lg transition shadow-lg text-sm"
+              >
+                Create your workspace <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to="/auth/login"
+                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-medium px-6 py-3 rounded-lg transition text-sm"
+              >
+                Sign in
+              </Link>
+            </div>
+
+            {/* Trust signals */}
+            <div className="mt-10 flex flex-wrap gap-5">
+              {['Double-entry ledger', 'Append-only audit log', 'Role-based access'].map(t => (
+                <span key={t} className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8]">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#8FD3D1]" />
+                  {t}
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-accent" /> Three role-based views
-                </span>
-              </div>
-            </div>
-
-            <div className="relative">
-              <div className="absolute -right-6 -top-6 hidden h-32 w-32 rounded-full bg-accent/10 blur-3xl lg:block" />
-              <div className="relative rounded-xl border border-border bg-surface p-5 shadow-ledger">
-                <div className="flex items-center justify-between border-b border-border pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex gap-1">
-                      <span className="h-1.5 w-1.5 rounded-full bg-border-strong" />
-                      <span className="h-1.5 w-1.5 rounded-full bg-border-strong" />
-                      <span className="h-1.5 w-1.5 rounded-full bg-border-strong" />
-                    </div>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
-                      Workspace preview
-                    </span>
-                  </div>
-                  <span className="rounded-pill bg-status-success-bg px-2 py-1 font-mono text-[9px] font-semibold uppercase tracking-wider text-status-success">
-                    Live
-                  </span>
-                </div>
-                <div className="mt-4 flex gap-1 rounded-md bg-surface-2 p-1">
-                  {previewTabs.map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setPreviewTab(tab.key)}
-                      className={`flex-1 rounded-sm px-3 py-2 text-[11px] font-medium transition ${
-                        previewTab === tab.key ? 'bg-surface text-ink shadow-ledger' : 'text-ink-3 hover:text-ink'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-5 min-h-[300px]">
-                  {previewTab === 'overview' && <OverviewPreview />}
-                  {previewTab === 'evidence' && <EvidencePreview />}
-                  {previewTab === 'review' && <ReviewPreview />}
-                </div>
-                <p className="mt-4 border-t border-border pt-3 text-[10px] text-ink-3">
-                  Illustrative data. Switch tabs to move through the same tranche.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="border-y border-border bg-surface">
-          <div className="mx-auto grid max-w-6xl gap-6 px-6 py-8 sm:grid-cols-3 sm:gap-10">
-            {[
-              { value: '01', label: 'One ledger', detail: 'Budget to receipt, in view' },
-              { value: '02', label: 'Proof attached', detail: 'Evidence stays with the claim' },
-              { value: '03', label: 'Audit-ready', detail: 'Decisions recorded in order' },
-            ].map((item) => (
-              <div key={item.value} className="flex items-start gap-3">
-                <span className="font-mono text-xs text-accent">{item.value}</span>
-                <span>
-                  <span className="block text-sm font-medium text-ink">{item.label}</span>
-                  <span className="block text-[11px] text-ink-3">{item.detail}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section id="workflow" className="scroll-mt-24">
-          <div className="mx-auto max-w-6xl px-6 py-20">
-            <SectionHeading
-              eyebrow="The workflow"
-              title="From award to reconciliation, in one line of sight."
-              description="A deliberate sequence keeps the financial record, the evidence and the approval in step — without a scattered spreadsheet trail."
-            />
-            <div className="mt-10 grid gap-6 lg:grid-cols-[280px_1fr]">
-              <div className="flex flex-col gap-2" role="tablist" aria-label="Grant workflow steps">
-                {workflowSteps.map((step, index) => (
-                  <button
-                    key={step.label}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeStep === index}
-                    onClick={() => setActiveStep(index)}
-                    className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition ${
-                      activeStep === index
-                        ? 'border-accent bg-surface text-ink shadow-ledger'
-                        : 'border-transparent text-ink-3 hover:border-border hover:bg-surface'
-                    }`}
-                  >
-                    <span className="font-mono text-[10px]">0{index + 1}</span>
-                    <span className="flex-1 text-sm font-medium">{step.label}</span>
-                    <ChevronRight className={`h-3.5 w-3.5 ${activeStep === index ? 'text-accent' : 'opacity-0'}`} />
-                  </button>
-                ))}
-              </div>
-              <div className="rounded-xl border border-border bg-surface p-6 shadow-ledger sm:p-8" role="tabpanel">
-                <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="max-w-xl">
-                    <h3 className="text-2xl leading-snug text-ink">{selectedStep.title}</h3>
-                    <p className="mt-3 text-sm leading-relaxed text-ink-2">{selectedStep.description}</p>
-                  </div>
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-accent">
-                    <selectedStep.icon className="h-5 w-5" />
-                  </span>
-                </div>
-                <div className="mt-7 grid gap-3 border-t border-border pt-6 sm:grid-cols-3">
-                  {selectedStep.details.map((detail) => (
-                    <div key={detail} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-                      <span className="text-[11px] leading-relaxed text-ink-2">{detail}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="roles" className="scroll-mt-24 border-y border-border bg-surface-2">
-          <div className="mx-auto max-w-6xl px-6 py-20">
-            <SectionHeading
-              eyebrow="Built for every seat"
-              title="One platform. Three clear points of view."
-              description="Each workspace shows the right work, the right controls and the right level of detail for the person using it."
-            />
-            <div className="mt-10 grid gap-5 lg:grid-cols-[320px_1fr]">
-              <div className="flex flex-col gap-2" role="tablist" aria-label="Workspace roles">
-                {roleCards.map((item) => (
-                  <button
-                    key={item.role}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeRole === item.role}
-                    onClick={() => setActiveRole(item.role)}
-                    className={`flex items-center gap-3 rounded-lg border px-4 py-4 text-left transition ${
-                      activeRole === item.role
-                        ? 'border-accent bg-surface shadow-ledger'
-                        : 'border-border bg-surface/60 hover:border-border-strong'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-9 w-9 items-center justify-center rounded-md ${
-                        activeRole === item.role ? 'bg-accent text-white' : 'bg-surface-2 text-ink-2'
-                      }`}
-                    >
-                      <item.icon className="h-4 w-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block text-sm font-medium text-ink">{item.tab}</span>
-                      <span className="block text-[11px] text-ink-3">{item.short}</span>
-                    </span>
-                    <ChevronRight className={`h-3.5 w-3.5 ${activeRole === item.role ? 'text-accent' : 'text-ink-3'}`} />
-                  </button>
-                ))}
-              </div>
-              <div className="rounded-xl border border-border bg-surface p-6 shadow-ledger sm:p-8" role="tabpanel">
-                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">Workspace view</p>
-                <h3 className="mt-3 max-w-xl text-2xl leading-snug text-ink">{selectedRole.title}</h3>
-                <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-2">{selectedRole.description}</p>
-                <div className="mt-7 grid gap-3 border-t border-border pt-6 sm:grid-cols-3">
-                  {selectedRole.points.map((point) => (
-                    <div key={point} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-                      <span className="text-[11px] leading-relaxed text-ink-2">{point}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-7 flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => enterWorkspace(selectedRole.role, selectedRole.destination)}
-                    className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2.5 text-xs font-medium text-white transition hover:bg-accent-hover"
-                  >
-                    Enter as {selectedRole.tab.toLowerCase()} <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="text-[10px] text-ink-3">Role-scoped workspace access</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="controls" className="scroll-mt-24 bg-sidebar text-white">
-          <div className="mx-auto max-w-6xl px-6 py-20">
-            <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-              <div className="max-w-xl">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8FD3D1]">Governance</p>
-                <h2 className="mt-3 text-3xl leading-tight sm:text-4xl">Controls you can show, not just describe.</h2>
-              </div>
-              <p className="max-w-sm text-xs leading-relaxed text-[#B8C3D9]">
-                Grant Ledger keeps the financial record and the decision record together, so review never depends on
-                memory or attachments.
-              </p>
-            </div>
-            <div className="mt-12 grid gap-8 md:grid-cols-3">
-              {controlItems.map((item) => (
-                <div key={item.title} className="border-t border-white/20 pt-5">
-                  <item.icon className="h-5 w-5 text-[#8FD3D1]" />
-                  <h3 className="mt-4 text-lg text-white">{item.title}</h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#B8C3D9]">{item.description}</p>
-                  <p className="mt-5 font-mono text-[9px] uppercase tracking-[0.16em] text-[#8FD3D1]">{item.note}</p>
-                </div>
               ))}
             </div>
           </div>
-        </section>
+        </div>
 
-        <section>
-          <div className="mx-auto max-w-6xl px-6 py-20">
-            <div className="rounded-xl border border-border bg-surface px-6 py-14 text-center shadow-ledger sm:px-12">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">See it in action</p>
-              <h2 className="mx-auto mt-4 max-w-2xl text-3xl leading-tight text-ink sm:text-4xl">
-                A clearer way to move from award to impact.
-              </h2>
-              <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-ink-2">
-                Open a guided demo with sample grants, entries, evidence and reviews already in place.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => enterWorkspace('STARTUP_FOUNDER')}
-                  className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 text-sm font-medium text-white transition hover:bg-accent-hover"
+        {/* Stats bar */}
+        <div className="relative border-t border-white/10 bg-white/5">
+          <div className="mx-auto max-w-6xl px-5 py-6 grid grid-cols-2 sm:grid-cols-4 gap-6">
+            {STATS.map(s => (
+              <div key={s.label} className="text-center">
+                <div className="text-2xl font-serif text-white">{s.value}</div>
+                <div className="text-xs text-[#94A3B8] mt-1">{s.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Features ── */}
+      <section id="features" className="scroll-mt-20 py-20 lg:py-24">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#0E6466] mb-3">Features</span>
+            <h2 className="text-3xl sm:text-4xl font-serif text-[#16213A] leading-tight mb-4">
+              Everything a grant needs, nothing it doesn't
+            </h2>
+            <p className="text-sm text-[#5A6275] leading-relaxed">
+              Built around the real workflow of grant-funded startups and the institutions that fund them.
+            </p>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {FEATURES.map(f => (
+              <div key={f.title} className="bg-white rounded-xl border border-[#DDD8CC] p-6 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+                <div className={`w-10 h-10 rounded-lg ${f.color} flex items-center justify-center mb-4`}>
+                  <f.icon className="w-5 h-5" />
+                </div>
+                <h3 className="text-sm font-semibold text-[#16213A] mb-2">{f.title}</h3>
+                <p className="text-xs text-[#5A6275] leading-relaxed">{f.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── How it works ── */}
+      <section id="how-it-works" className="scroll-mt-20 py-20 lg:py-24 bg-white border-y border-[#DDD8CC]">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#0E6466] mb-3">How it works</span>
+            <h2 className="text-3xl sm:text-4xl font-serif text-[#16213A] leading-tight mb-4">
+              Up and running in four steps
+            </h2>
+            <p className="text-sm text-[#5A6275] leading-relaxed">
+              No complex setup. No training required. Just a clear path from award to reconciliation.
+            </p>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {STEPS.map((step, i) => (
+              <div key={step.number} className="relative">
+                {/* Connector line */}
+                {i < STEPS.length - 1 && (
+                  <div className="hidden lg:block absolute top-5 left-[calc(100%_-_12px)] w-full h-px bg-[#DDD8CC] z-0" />
+                )}
+                <div className="relative z-10">
+                  <div className="w-10 h-10 rounded-full bg-[#0E6466] text-white flex items-center justify-center font-mono text-xs font-bold mb-4">
+                    {step.number}
+                  </div>
+                  <h3 className="text-sm font-semibold text-[#16213A] mb-2">{step.title}</h3>
+                  <p className="text-xs text-[#5A6275] leading-relaxed">{step.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-12 text-center">
+            <Link
+              to="/auth/register"
+              className="inline-flex items-center gap-2 bg-[#0E6466] hover:bg-[#0A4F51] text-white font-medium px-6 py-3 rounded-lg transition text-sm shadow-sm"
+            >
+              Get started for free <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Roles ── */}
+      <section id="roles" className="scroll-mt-20 py-20 lg:py-24">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#0E6466] mb-3">Who it&apos;s for</span>
+            <h2 className="text-3xl sm:text-4xl font-serif text-[#16213A] leading-tight mb-4">
+              One platform, three workspaces
+            </h2>
+            <p className="text-sm text-[#5A6275] leading-relaxed">
+              Each role sees exactly what they need — nothing more, nothing less.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {ROLES.map(r => (
+              <div
+                key={r.label}
+                className={`${r.bg} rounded-xl border-2 ${r.border} p-6 flex flex-col`}
+              >
+                <div
+                  className="w-11 h-11 rounded-xl flex items-center justify-center mb-5 text-white"
+                  style={{ backgroundColor: r.accent }}
                 >
-                  Open founder demo <ArrowRight className="h-4 w-4" />
-                </button>
+                  <r.icon className="w-5 h-5" />
+                </div>
+                <span className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: r.accent }}>
+                  {r.label}
+                </span>
+                <h3 className="text-lg font-serif text-[#16213A] mb-3">{r.headline}</h3>
+                <p className="text-xs text-[#5A6275] leading-relaxed mb-5">{r.description}</p>
+                <ul className="space-y-2 mb-6 flex-1">
+                  {r.perks.map(p => (
+                    <li key={p} className="flex items-start gap-2 text-xs text-[#3E4A63]">
+                      <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: r.accent }} />
+                      {p}
+                    </li>
+                  ))}
+                </ul>
                 <Link
-                  to="/auth/register"
-                  className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-3 text-sm font-medium text-ink transition hover:border-border-strong"
+                  to={r.href}
+                  className="inline-flex items-center justify-center gap-2 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition"
+                  style={{ backgroundColor: r.accent }}
                 >
-                  Request access <ArrowUpRight className="h-4 w-4" />
+                  {r.cta} <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
-              <div className="mt-6 flex items-center justify-center gap-2 text-[10px] text-ink-3">
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                Three workspaces · One shared record
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Trust / Governance banner ── */}
+      <section className="py-16 bg-[#16213A]">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              {
+                icon: Lock,
+                title: 'Traceable by design',
+                body: 'Every figure connects back to an entry, a document and a named decision. Nothing is reconstructed after the fact.',
+              },
+              {
+                icon: Users,
+                title: 'Role-based by default',
+                body: 'Founders, reviewers and administrators only see the work their role requires. Permissions are set at invitation.',
+              },
+              {
+                icon: Star,
+                title: 'Audit-ready always',
+                body: 'Status changes are written to an append-only log in order, with context an auditor can follow without asking questions.',
+              },
+            ].map(item => (
+              <div key={item.title} className="flex gap-4">
+                <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
+                  <item.icon className="w-5 h-5 text-[#8FD3D1]" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-white mb-1">{item.title}</h3>
+                  <p className="text-xs text-[#94A3B8] leading-relaxed">{item.body}</p>
+                </div>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── FAQ ── */}
+      <section className="py-20 lg:py-24 bg-white border-t border-[#DDD8CC]">
+        <div className="mx-auto max-w-3xl px-5">
+          <div className="text-center mb-12">
+            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#0E6466] mb-3">FAQ</span>
+            <h2 className="text-3xl font-serif text-[#16213A]">Common questions</h2>
+          </div>
+          <div className="space-y-3">
+            {FAQS.map(f => <FaqItem key={f.q} q={f.q} a={f.a} />)}
+          </div>
+        </div>
+      </section>
+
+      {/* ── CTA ── */}
+      <section className="py-20 bg-[#F7F5F0] border-t border-[#DDD8CC]">
+        <div className="mx-auto max-w-3xl px-5 text-center">
+          <h2 className="text-3xl sm:text-4xl font-serif text-[#16213A] leading-tight mb-4">
+            Ready to bring your grant under control?
+          </h2>
+          <p className="text-sm text-[#5A6275] leading-relaxed mb-8 max-w-xl mx-auto">
+            Create your workspace, accept your grant offer, and start recording expenses with a full audit trail from day one.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link
+              to="/auth/register"
+              className="inline-flex items-center gap-2 bg-[#0E6466] hover:bg-[#0A4F51] text-white font-medium px-7 py-3 rounded-lg transition shadow-sm text-sm"
+            >
+              Create your workspace <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              to="/auth/login"
+              className="inline-flex items-center gap-2 bg-white border border-[#DDD8CC] hover:border-[#0E6466] text-[#16213A] font-medium px-7 py-3 rounded-lg transition text-sm"
+            >
+              Sign in to existing account
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Footer ── */}
+      <footer className="bg-[#16213A] border-t border-white/10">
+        <div className="mx-auto max-w-6xl px-5 py-10">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            <div>
+              <BrandMark light />
+              <p className="mt-2 text-xs text-[#64748B]">Grant accounting and governance, in one ledger.</p>
+            </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-[#64748B]">
+              <a href="#features" className="hover:text-white transition">Features</a>
+              <a href="#how-it-works" className="hover:text-white transition">How it works</a>
+              <a href="#roles" className="hover:text-white transition">Who it&apos;s for</a>
+              <Link to="/auth/login" className="hover:text-white transition">Sign in</Link>
+              <Link to="/auth/register" className="hover:text-white transition">Register</Link>
             </div>
           </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-border bg-surface-2">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-8 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <BrandMark />
-            <p className="mt-2 text-[11px] text-ink-3">Grant accounting and governance, kept in one ledger.</p>
+          <div className="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#475569]">
+            <span>© 2026 Grant Ledger. All rights reserved.</span>
+            <span className="font-mono">Built for grant-funded teams</span>
           </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] text-ink-2">
-            <a href="#platform" className="transition hover:text-accent">Platform</a>
-            <a href="#workflow" className="transition hover:text-accent">Workflow</a>
-            <a href="#roles" className="transition hover:text-accent">Roles</a>
-            <Link to="/auth/login" className="transition hover:text-accent">Sign in</Link>
-            <Link to="/auth/register" className="transition hover:text-accent">Create account</Link>
-          </div>
-          <p className="font-mono text-[10px] text-ink-3">© 2026 Grant Ledger</p>
         </div>
       </footer>
+
     </div>
   );
 };
