@@ -11,14 +11,14 @@
   body {
     background-color: #F7F5F0;
     color: #16213A;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     line-height: 1.6;
   }
 
   h1, h2, h3, h4, .font-serif {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: 'Fraunces', Georgia, serif;
     line-height: 1.2;
   }
 

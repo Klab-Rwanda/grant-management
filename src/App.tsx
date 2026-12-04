@@ -1,36 +1,42 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppLayout } from './components/layout/AppLayout';
 import { AdminLayout } from './components/layout/AdminLayout';
-import { LandingPage } from './pages/LandingPage';
 
-// Auth pages
-import { LoginPage, RegisterPage, ForgotPasswordPage } from './pages/auth/AuthPages';
-import { OnboardingWizard } from './pages/auth/OnboardingWizard';
+// Lazy-loaded pages — each becomes its own chunk
+const LandingPage = lazy(() => import('./pages/LandingPage').then(m => ({ default: m.LandingPage })));
 
-// Startup pages
-import { StartupDashboard } from './pages/startup/StartupDashboard';
-import { GeneralLedgerPage } from './pages/startup/GeneralLedgerPage';
-import { BudgetManagement } from './pages/startup/BudgetManagement';
-import { GrantsOverview, GrantDetailPage } from './pages/startup/GrantsOverview';
-import { TrancheManagement } from './pages/startup/TrancheManagement';
-import { EvidenceVault } from './pages/startup/EvidenceVault';
-import { Milestones } from './pages/startup/Milestones';
-import { SubmissionCenter } from './pages/startup/SubmissionCenter';
-import { FinancialReports, NotificationsPage } from './pages/startup/ReportsAndNotifications';
-import { TeamRolesPage } from './pages/startup/TeamRolesPage';
-import { GrantOfferAcceptancePage } from './pages/startup/GrantOfferAcceptancePage';
+const LoginPage = lazy(() => import('./pages/auth/AuthPages').then(m => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/auth/AuthPages').then(m => ({ default: m.RegisterPage })));
+const ForgotPasswordPage = lazy(() => import('./pages/auth/AuthPages').then(m => ({ default: m.ForgotPasswordPage })));
+const OnboardingWizard = lazy(() => import('./pages/auth/OnboardingWizard').then(m => ({ default: m.OnboardingWizard })));
 
-// Institution pages
-import { InstitutionDashboard } from './pages/institution/InstitutionDashboard';
-import { GrantPrograms, ProgramDetail, StartupPortfolio } from './pages/institution/ProgramsAndPortfolio';
-import { FinancialReviewCenter, ApprovalManagement } from './pages/institution/ReviewAndApproval';
-import { DisbursementReconciliation } from './pages/institution/DisbursementReconciliation';
-import { CreateGrantProgram, GrantSetupWizard } from './pages/institution/GrantSetupWizard';
+const StartupDashboard = lazy(() => import('./pages/startup/StartupDashboard').then(m => ({ default: m.StartupDashboard })));
+const GeneralLedgerPage = lazy(() => import('./pages/startup/GeneralLedgerPage').then(m => ({ default: m.GeneralLedgerPage })));
+const BudgetManagement = lazy(() => import('./pages/startup/BudgetManagement').then(m => ({ default: m.BudgetManagement })));
+const GrantsOverview = lazy(() => import('./pages/startup/GrantsOverview').then(m => ({ default: m.GrantsOverview })));
+const GrantDetailPage = lazy(() => import('./pages/startup/GrantsOverview').then(m => ({ default: m.GrantDetailPage })));
+const TrancheManagement = lazy(() => import('./pages/startup/TrancheManagement').then(m => ({ default: m.TrancheManagement })));
+const EvidenceVault = lazy(() => import('./pages/startup/EvidenceVault').then(m => ({ default: m.EvidenceVault })));
+const Milestones = lazy(() => import('./pages/startup/Milestones').then(m => ({ default: m.Milestones })));
+const SubmissionCenter = lazy(() => import('./pages/startup/SubmissionCenter').then(m => ({ default: m.SubmissionCenter })));
+const FinancialReports = lazy(() => import('./pages/startup/ReportsAndNotifications').then(m => ({ default: m.FinancialReports })));
+const NotificationsPage = lazy(() => import('./pages/startup/ReportsAndNotifications').then(m => ({ default: m.NotificationsPage })));
+const TeamRolesPage = lazy(() => import('./pages/startup/TeamRolesPage').then(m => ({ default: m.TeamRolesPage })));
+const GrantOfferAcceptancePage = lazy(() => import('./pages/startup/GrantOfferAcceptancePage').then(m => ({ default: m.GrantOfferAcceptancePage })));
 
-// Admin pages
-import { AdminDashboard } from './pages/admin/AdminDashboard';
+const InstitutionDashboard = lazy(() => import('./pages/institution/InstitutionDashboard').then(m => ({ default: m.InstitutionDashboard })));
+const GrantPrograms = lazy(() => import('./pages/institution/ProgramsAndPortfolio').then(m => ({ default: m.GrantPrograms })));
+const ProgramDetail = lazy(() => import('./pages/institution/ProgramsAndPortfolio').then(m => ({ default: m.ProgramDetail })));
+const StartupPortfolio = lazy(() => import('./pages/institution/ProgramsAndPortfolio').then(m => ({ default: m.StartupPortfolio })));
+const FinancialReviewCenter = lazy(() => import('./pages/institution/ReviewAndApproval').then(m => ({ default: m.FinancialReviewCenter })));
+const ApprovalManagement = lazy(() => import('./pages/institution/ReviewAndApproval').then(m => ({ default: m.ApprovalManagement })));
+const DisbursementReconciliation = lazy(() => import('./pages/institution/DisbursementReconciliation').then(m => ({ default: m.DisbursementReconciliation })));
+const CreateGrantProgram = lazy(() => import('./pages/institution/GrantSetupWizard').then(m => ({ default: m.CreateGrantProgram })));
+const GrantSetupWizard = lazy(() => import('./pages/institution/GrantSetupWizard').then(m => ({ default: m.GrantSetupWizard })));
+
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 
 // Auth guard: redirects to login if no user session
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -55,7 +61,8 @@ export const App: React.FC = () => {
   return (
     <AppProvider>
       <BrowserRouter>
-        <Routes>
+        <Suspense fallback={<div className="min-h-screen bg-[#F7F5F0]" />}>
+          <Routes>
           {/* Public */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth/login" element={<LoginPage />} />
@@ -136,7 +143,8 @@ export const App: React.FC = () => {
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </AppProvider>
   );
