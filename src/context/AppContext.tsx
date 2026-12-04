@@ -799,18 +799,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
       });
       const data = await res.json();
-      if (data?.ok && data?.mode === 'GMAIL_SMTP') {
+      if (data?.ok && (data?.mode === 'RESEND' || data?.mode === 'GMAIL_SMTP')) {
         setSentEmails(prev =>
           prev.map(em =>
             em.id === emailMsg.id
               ? {
                   ...em,
                   status: 'DELIVERED',
-                  deliveryMode: 'GMAIL_SMTP',
+                  deliveryMode: data.mode,
                   deliveredTo: data.deliveredTo || em.to,
                   deliveryDetail: data.redirectedFromExample
-                    ? `Delivered to Gmail (${data.deliveredTo}) via demo catch-all routing`
-                    : `Delivered to Gmail (${data.deliveredTo || em.to})`,
+                    ? `Delivered via ${data.mode === 'RESEND' ? 'Resend' : 'Gmail'} (${data.deliveredTo}) via demo catch-all routing`
+                    : `Delivered via ${data.mode === 'RESEND' ? 'Resend' : 'Gmail'} (${data.deliveredTo || em.to})`,
                 }
               : em
           )

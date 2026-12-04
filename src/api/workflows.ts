@@ -135,6 +135,12 @@ export interface WorkspaceInvitation {
   role: string;
   expiresAt: string;
   inviteToken?: string;
+  emailDelivery?: {
+    status: 'sent' | 'failed' | 'not_configured';
+    provider: 'resend';
+    messageId?: string;
+    error?: string;
+  };
 }
 
 export interface InstitutionFund {
@@ -145,6 +151,14 @@ export interface InstitutionFund {
   totalAmountMinor: number;
   allocatedBudgetMinor: number;
   status: 'active' | 'closed';
+}
+
+export interface InstitutionStartup {
+  _id: string;
+  name: string;
+  legalName: string;
+  slug: string;
+  country: string;
 }
 
 export interface GrantProgramRecord {
@@ -605,6 +619,24 @@ export function listFunds(
 ): Promise<{ funds: InstitutionFund[]; pagination: Pagination }> {
   return requestJson(
     `/api/institutions/${workspacePath(institutionId)}/funds?${queryString(page, limit)}`,
+    token
+  );
+}
+
+export function listActiveInstitutionStartups(
+  token: string,
+  institutionId: string,
+  search: string,
+  page = 1,
+  limit = 20
+): Promise<{ startups: InstitutionStartup[]; pagination: Pagination }> {
+  const query = new URLSearchParams({
+    search,
+    page: String(page),
+    limit: String(limit),
+  });
+  return requestJson(
+    `/api/institutions/${workspacePath(institutionId)}/startups?${query}`,
     token
   );
 }

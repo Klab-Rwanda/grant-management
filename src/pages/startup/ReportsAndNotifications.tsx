@@ -830,7 +830,15 @@ export const NotificationsPage: React.FC = () => {
             }`}
           >
             <div>
-              {emailServerStatus.configured ? (
+              {emailServerStatus.provider === 'RESEND' ? (
+                <>
+                  <strong className="font-semibold">Resend connected ({emailServerStatus.gmailUser}).</strong>{' '}
+                  New emails are sent automatically through Resend
+                  {emailServerStatus.catchAllTo
+                    ? <> (sample <code>.example</code> recipients route to <span className="font-mono">{emailServerStatus.catchAllTo}</span>)</>
+                    : <>. Set <code>RESEND_CATCHALL_TO</code> to route sample <code>.example</code> recipients</>} .
+                </>
+              ) : emailServerStatus.configured ? (
                 <>
                   <strong className="font-semibold">Gmail SMTP connected ({emailServerStatus.gmailUser}).</strong>{' '}
                   New emails are sent to Gmail automatically (and <code>.example</code> demo recipients route to{' '}
@@ -930,14 +938,16 @@ export const NotificationsPage: React.FC = () => {
                         </span>
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-mono shrink-0 ${
-                            em.deliveryMode === 'GMAIL_SMTP'
+                            em.deliveryMode === 'RESEND' || em.deliveryMode === 'GMAIL_SMTP'
                               ? 'bg-[#E4F1E8] text-[#1D5E3A]'
                               : em.deliveryMode === 'FAILED'
                               ? 'bg-[#FBE6E4] text-[#9B1C1C]'
                               : 'bg-[#F1EEE7] text-[#5A6275]'
                           }`}
                         >
-                          {em.deliveryMode === 'GMAIL_SMTP'
+                          {em.deliveryMode === 'RESEND'
+                            ? 'RESEND SENT'
+                            : em.deliveryMode === 'GMAIL_SMTP'
                             ? 'GMAIL SENT'
                             : em.deliveryMode === 'FAILED'
                             ? 'SMTP ERROR'
@@ -975,7 +985,7 @@ export const NotificationsPage: React.FC = () => {
                         {activeEmail.sentAt}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        {activeEmail.deliveryMode !== 'GMAIL_SMTP' && (
+                        {activeEmail.deliveryMode !== 'RESEND' && activeEmail.deliveryMode !== 'GMAIL_SMTP' && (
                           <button
                             type="button"
                             onClick={() => {
@@ -991,7 +1001,7 @@ export const NotificationsPage: React.FC = () => {
                             className="px-2.5 py-1 rounded bg-[#0E6466] hover:bg-[#0B4F51] text-white text-[11px] font-medium inline-flex items-center gap-1"
                           >
                             <Send className="w-3 h-3" />
-                            <span>Send via Gmail</span>
+                            <span>{emailServerStatus.provider === 'RESEND' ? 'Send via Resend' : 'Send via Gmail'}</span>
                           </button>
                         )}
                         <a

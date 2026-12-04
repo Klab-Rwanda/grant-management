@@ -21,6 +21,12 @@ export interface StartupInvitation {
   role: StartupInviteRole;
   expiresAt: string;
   inviteToken?: string;
+  emailDelivery?: {
+    status: 'sent' | 'failed' | 'not_configured';
+    provider: 'resend';
+    messageId?: string;
+    error?: string;
+  };
 }
 
 export interface AcceptedWorkspaceInvitation {

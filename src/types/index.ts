@@ -225,7 +225,7 @@ export interface EmailMessage {
   category: EmailCategory;
   sentAt: string;
   status: 'DELIVERED' | 'QUEUED';
-  deliveryMode?: 'GMAIL_SMTP' | 'OUTBOX_ONLY' | 'FAILED';
+  deliveryMode?: 'RESEND' | 'GMAIL_SMTP' | 'OUTBOX_ONLY' | 'FAILED';
   deliveryDetail?: string;
   deliveredTo?: string;
   actionLink?: string;
@@ -235,6 +235,7 @@ export interface EmailMessage {
 export interface EmailServerStatus {
   serverUp: boolean;
   configured: boolean;
+  provider?: 'RESEND' | 'GMAIL_SMTP' | null;
   gmailUser: string | null;
   catchAllTo: string | null;
   envFileExists?: boolean;

@@ -23,6 +23,12 @@ export interface InstitutionManagerInvitation {
   role: 'grant_program_manager';
   expiresAt: string;
   inviteToken: string;
+  emailDelivery?: {
+    status: 'sent' | 'failed' | 'not_configured';
+    provider: 'resend';
+    messageId?: string;
+    error?: string;
+  };
 }
 
 export interface PlatformAuditEvent {
