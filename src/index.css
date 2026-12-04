@@ -5,6 +5,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    font-size: 16px;
   }
 
   body {
@@ -12,10 +13,17 @@
     color: #16213A;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.6;
   }
 
-  h1, h2, h3, .font-serif {
+  h1, h2, h3, h4, .font-serif {
     font-family: 'Newsreader', Georgia, serif;
+    line-height: 1.2;
+  }
+
+  p {
+    line-height: 1.7;
   }
 
   .font-mono, td.amount, th.amount {
