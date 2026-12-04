@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Activity, Building2, RefreshCw } from 'lucide-react';
 import {
   getPlatformAnalytics,
@@ -48,7 +49,8 @@ export const AdminDashboard: React.FC<{ activeTab?: AdminTab }> = ({ activeTab =
 };
 
 const InstitutionDirectoryPage: React.FC = () => {
-  const { accessToken } = useApp();
+  const { accessToken, logout } = useApp();
+  const navigate = useNavigate();
   const [institutions, setInstitutions] = useState<PlatformInstitution[]>([]);
   const [analytics, setAnalytics] = useState<PlatformAnalytics | null>(null);
   const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: PAGE_SIZE, total: 0 });
@@ -80,6 +82,15 @@ const InstitutionDirectoryPage: React.FC = () => {
   const [isRetryingInvite, setIsRetryingInvite] = useState(false);
   const [slugEdited, setSlugEdited] = useState(false);
 
+  const handleSessionError = (requestError: unknown): boolean => {
+    if (requestError instanceof PlatformApiError && requestError.status === 401) {
+      logout();
+      navigate('/auth/login', { replace: true });
+      return true;
+    }
+    return false;
+  };
+
   useEffect(() => {
     if (!accessToken) return;
 
@@ -93,7 +104,10 @@ const InstitutionDirectoryPage: React.FC = () => {
         setPagination(result.pagination);
       })
       .catch((requestError: unknown) => {
-        if (active) setError(getErrorMessage(requestError, 'Could not load institutions.'));
+        if (active) {
+          if (handleSessionError(requestError)) return;
+          setError(getErrorMessage(requestError, 'Could not load institutions.'));
+        }
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -118,7 +132,10 @@ const InstitutionDirectoryPage: React.FC = () => {
         }
       })
       .catch((requestError: unknown) => {
-        if (active) setAnalyticsError(getErrorMessage(requestError, 'Could not load platform analytics.'));
+        if (active) {
+          if (handleSessionError(requestError)) return;
+          setAnalyticsError(getErrorMessage(requestError, 'Could not load platform analytics.'));
+        }
       });
 
     return () => {
@@ -165,8 +182,13 @@ const InstitutionDirectoryPage: React.FC = () => {
           managerEmail.trim()
         );
         setManagerInvite({ email: invitation.email, inviteToken: invitation.inviteToken });
-        setNotice(`${institution.name} was provisioned and its initial manager was invited.`);
+        setNotice(
+          invitation.emailDelivery?.status === 'sent'
+            ? `${institution.name} was provisioned and the invitation email was sent to ${invitation.email}.`
+            : `${institution.name} was provisioned and the initial manager invitation was created, but the email could not be sent.`
+        );
       } catch (requestError) {
+        if (handleSessionError(requestError)) return;
         invitationError = getErrorMessage(requestError, 'The institution was created, but the manager invitation failed.');
         setFailedInviteTarget({ id: institution.id, name: institution.name });
         setRetryManagerEmail(managerEmail.trim());
@@ -182,6 +204,7 @@ const InstitutionDirectoryPage: React.FC = () => {
       setRefreshKey((current) => current + 1);
       if (invitationError) setProvisionWarning(`Institution created, but manager invitation failed: ${invitationError}`);
     } catch (requestError) {
+      if (handleSessionError(requestError)) return;
       setError(getErrorMessage(requestError, 'Could not provision the institution.'));
     } finally {
       setIsCreating(false);
@@ -203,6 +226,7 @@ const InstitutionDirectoryPage: React.FC = () => {
       setFailedInviteTarget(null);
       setNotice(`Initial manager invitation created for ${failedInviteTarget.name}.`);
     } catch (requestError) {
+      if (handleSessionError(requestError)) return;
       setProvisionWarning(getErrorMessage(requestError, 'Could not create the initial manager invitation.'));
     } finally {
       setIsRetryingInvite(false);
@@ -243,6 +267,7 @@ const InstitutionDirectoryPage: React.FC = () => {
       });
       setRefreshKey((current) => current + 1);
     } catch (requestError) {
+      if (handleSessionError(requestError)) return;
       setError(getErrorMessage(requestError, 'Could not update the institution status.'));
     } finally {
       setBusyInstitutionId(null);

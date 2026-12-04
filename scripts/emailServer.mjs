@@ -14,6 +14,9 @@ function loadEnvConfig() {
     GMAIL_USER: process.env.GMAIL_USER || '',
     GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD || '',
     GMAIL_CATCHALL_TO: process.env.GMAIL_CATCHALL_TO || '',
+    RESEND_API_KEY: process.env.RESEND_API_KEY || '',
+    RESEND_FROM: process.env.RESEND_FROM || 'onboarding@resend.dev',
+    RESEND_CATCHALL_TO: process.env.RESEND_CATCHALL_TO || '',
   };
 
   if (fs.existsSync(envPath)) {
@@ -37,12 +40,18 @@ function loadEnvConfig() {
   const cleanPass = config.GMAIL_APP_PASSWORD.replace(/\s+/g, '');
   const isPlaceholderUser = !config.GMAIL_USER || config.GMAIL_USER === 'your.email@gmail.com';
   const isPlaceholderPass = !cleanPass || cleanPass === 'xxxxxxxxxxxxxxxx';
+  const resendApiKey = config.RESEND_API_KEY.trim();
+  const resendConfigured = Boolean(resendApiKey && resendApiKey !== 're_your_api_key');
 
   return {
     gmailUser: isPlaceholderUser ? '' : config.GMAIL_USER,
     gmailAppPassword: isPlaceholderPass ? '' : cleanPass,
     catchAllTo: config.GMAIL_CATCHALL_TO || '',
     configured: !isPlaceholderUser && !isPlaceholderPass,
+    resendApiKey,
+    resendFrom: config.RESEND_FROM || 'onboarding@resend.dev',
+    resendCatchAllTo: config.RESEND_CATCHALL_TO || '',
+    resendConfigured,
   };
 }
 
@@ -117,9 +126,12 @@ const server = http.createServer(async (req, res) => {
     const cfg = loadEnvConfig();
     return sendJson(res, 200, {
       serverUp: true,
-      configured: cfg.configured,
-      gmailUser: cfg.gmailUser || null,
-      catchAllTo: cfg.catchAllTo || cfg.gmailUser || null,
+      configured: cfg.resendConfigured || cfg.configured,
+      provider: cfg.resendConfigured ? 'RESEND' : cfg.configured ? 'GMAIL_SMTP' : null,
+      gmailUser: cfg.resendConfigured ? cfg.resendFrom : (cfg.gmailUser || null),
+      catchAllTo: cfg.resendConfigured
+        ? (cfg.resendCatchAllTo || null)
+        : (cfg.catchAllTo || cfg.gmailUser || null),
       envFileExists: fs.existsSync(envPath),
     });
   }
@@ -185,11 +197,11 @@ const server = http.createServer(async (req, res) => {
       const payload = await readJsonBody(req);
       const cfg = loadEnvConfig();
 
-      if (!cfg.configured) {
+      if (!cfg.resendConfigured && !cfg.configured) {
         return sendJson(res, 200, {
           ok: false,
           mode: 'OUTBOX_ONLY',
-          reason: 'Gmail credentials are not configured in .env yet (GMAIL_USER and GMAIL_APP_PASSWORD).',
+          reason: 'No email provider is configured in .env (set RESEND_API_KEY or Gmail SMTP credentials).',
         });
       }
 
@@ -199,6 +211,64 @@ const server = http.createServer(async (req, res) => {
       }
 
       const isExampleDomain = rawTo.toLowerCase().endsWith('.example') || rawTo.toLowerCase().endsWith('@example.com');
+      if (cfg.resendConfigured) {
+        const catchAll = cfg.resendCatchAllTo;
+        if (isExampleDomain && !catchAll) {
+          return sendJson(res, 200, {
+            ok: false,
+            mode: 'FAILED',
+            reason: 'Set RESEND_CATCHALL_TO in .env to route demo .example recipients.',
+          });
+        }
+
+        const actualRecipient = isExampleDomain ? catchAll : rawTo;
+        const origin = payload.appOrigin || 'http://localhost:5174';
+        const fullActionUrl = payload.actionLink
+          ? (payload.actionLink.startsWith('http') ? payload.actionLink : `${origin}${payload.actionLink}`)
+          : '';
+        const subject = isExampleDomain
+          ? `[Demo -> ${rawTo}] ${payload.subject || 'Grant Ledger Notification'}`
+          : (payload.subject || 'Grant Ledger Notification');
+
+        const resendResponse = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cfg.resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: `Grant Ledger <${cfg.resendFrom}>`,
+            to: [actualRecipient],
+            subject,
+            text: isExampleDomain
+              ? `[Demo Catch-All Routing: originally addressed to ${rawTo}]\n\n${payload.body || ''}${fullActionUrl ? `\n\n${payload.actionLabel || 'Open'}: ${fullActionUrl}` : ''}`
+              : `${payload.body || ''}${fullActionUrl ? `\n\n${payload.actionLabel || 'Open'}: ${fullActionUrl}` : ''}`,
+            html: buildHtmlEmail({
+              subject: payload.subject || 'Grant Ledger Notification',
+              body: payload.body || '',
+              originalRecipient: rawTo,
+              redirected: isExampleDomain,
+              actionUrl: fullActionUrl,
+              actionLabel: payload.actionLabel,
+            }).replace('Sent via Grant Ledger local Gmail SMTP relay.', 'Sent via Resend.'),
+          }),
+        });
+
+        const resendData = await resendResponse.json().catch(() => ({}));
+        if (!resendResponse.ok) {
+          const reason = resendData?.message || resendData?.error || `Resend rejected the email (${resendResponse.status}).`;
+          return sendJson(res, 200, { ok: false, mode: 'FAILED', reason });
+        }
+
+        return sendJson(res, 200, {
+          ok: true,
+          mode: 'RESEND',
+          messageId: resendData.id,
+          deliveredTo: actualRecipient,
+          redirectedFromExample: isExampleDomain,
+        });
+      }
+
       const catchAll = cfg.catchAllTo || cfg.gmailUser;
       const actualRecipient = isExampleDomain ? catchAll : rawTo;
 
@@ -257,7 +327,21 @@ const server = http.createServer(async (req, res) => {
   return sendJson(res, 404, { error: 'Not found' });
 });
 
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`[EmailServer] Port ${PORT} is already in use.`);
+  } else {
+    console.error(`[EmailServer] Failed to listen on port ${PORT}: ${error.message}`);
+  }
+  process.exitCode = 1;
+});
+
 server.listen(PORT, () => {
   const cfg = loadEnvConfig();
-  console.log(`[EmailServer] Listening on http://localhost:${PORT} (Gmail SMTP: ${cfg.configured ? `configured as ${cfg.gmailUser}` : 'not configured yet — add .env'})`);
+  const provider = cfg.resendConfigured
+    ? `Resend configured from ${cfg.resendFrom}`
+    : cfg.configured
+      ? `Gmail SMTP configured as ${cfg.gmailUser}`
+      : 'email provider not configured';
+  console.log(`[EmailServer] Listening on http://localhost:${PORT} (${provider})`);
 });

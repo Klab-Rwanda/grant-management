@@ -34,7 +34,11 @@ export const StartupWorkspaceManagement: React.FC = () => {
       );
       setInvitation(created);
       setEmail('');
-      setNotice(`Invitation created for ${created.email}.`);
+      setNotice(
+        created.emailDelivery?.status === 'sent'
+          ? `Invitation email sent to ${created.email}.`
+          : `Invitation created for ${created.email}. Automatic email delivery was not successful.`
+      );
     } catch (requestError) {
       setError(
         requestError instanceof StartupApiError

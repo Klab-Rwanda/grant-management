@@ -1,8 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const backendTarget = 'https://grant-management-bn.onrender.com'
-const emailServerTarget = 'http://localhost:3001'
+const backendTarget = 'http://localhost:3002'
+const emailServerTarget = `http://localhost:${process.env.EMAIL_SERVER_PORT || 3001}`
 
 const apiProxy = {
   '/api/auth': {
