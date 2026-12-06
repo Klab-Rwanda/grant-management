@@ -88,7 +88,6 @@ export const Sidebar: React.FC = () => {
     { section: 'WORKSPACE', items: [
       { label: 'Notifications & emails', path: '/startup/notifications', badge: notifBadge, icon: Bell },
       { label: 'Audit log', path: '/startup/reports', icon: Activity },
-      { label: 'Team & roles', path: '/startup/team', icon: Users },
       { label: 'Integrations', path: '/startup/integrations', icon: Sliders }
     ]}
   ];

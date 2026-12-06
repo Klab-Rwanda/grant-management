@@ -48,7 +48,7 @@ export const OnboardingWizard: React.FC = () => {
       });
       saveStartupWorkspace(currentUser.id, startup);
       switchWorkspace('STARTUP', startup.id);
-      navigate('/startup/team');
+      navigate('/startup/dashboard');
     } catch (requestError) {
       setError(
         requestError instanceof StartupApiError

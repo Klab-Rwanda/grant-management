@@ -27,6 +27,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ title, breadcrumbs, platfo
     return <Navigate to="/institution/dashboard" replace />;
   }
   if (
+    currentUser.role === 'STARTUP_FOUNDER' &&
+    !currentUser.organizationId &&
+    location.pathname.startsWith('/startup')
+  ) {
+    return <Navigate to="/auth/login" replace />;
+  }
+  if (
     currentUser.workspaceType === 'STARTUP' &&
     location.pathname.startsWith('/institution')
   ) {

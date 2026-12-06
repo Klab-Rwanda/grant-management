@@ -6,11 +6,22 @@ export interface StartupWorkspace {
   slug: string;
 }
 
+export interface StartupMembership {
+  _id: string;
+  role: 'founder_ceo' | StartupInviteRole;
+  status: 'active' | 'suspended';
+  startup: string | null | {
+    _id: string;
+    name: string;
+    slug: string;
+  };
+}
+
 export interface CreateStartupPayload {
   name: string;
   legalName: string;
   slug: string;
-  country: string;
+  country?: string;
   registrationNumber?: string;
   sector?: string;
 }
@@ -33,6 +44,8 @@ export interface AcceptedWorkspaceInvitation {
   message: string;
   workspaceModel: 'Startup' | 'Institution';
   startupId?: string;
+  startupName?: string;
+  startupSlug?: string;
   institutionId?: string;
   role: string;
 }
@@ -92,6 +105,18 @@ export function createStartupWorkspace(
   payload: CreateStartupPayload
 ): Promise<{ startup: StartupWorkspace; membership: { role: string } }> {
   return requestJson('/api/startups', accessToken, payload);
+}
+
+export function listMyStartupMemberships(
+  accessToken: string,
+  page = 1,
+  limit = 100
+): Promise<{
+  memberships: StartupMembership[];
+  pagination: { page: number; limit: number; total: number };
+}> {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  return requestJson(`/api/startups/mine?${query}`, accessToken);
 }
 
 export function createStartupInvitation(

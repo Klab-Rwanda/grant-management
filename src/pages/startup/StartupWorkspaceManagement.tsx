@@ -69,10 +69,10 @@ export const StartupWorkspaceManagement: React.FC = () => {
     <div className="mx-auto max-w-4xl space-y-6">
       <header>
         <h1 className="text-3xl font-serif font-normal tracking-tight text-[#16213A]">
-          Startup workspace
+          Team &amp; roles
         </h1>
         <p className="mt-1 text-xs text-[#5A6275]">
-          Manage your workspace profile and invite startup team members.
+          Manage workspace access and invite startup team members.
         </p>
       </header>
 
@@ -86,16 +86,15 @@ export const StartupWorkspaceManagement: React.FC = () => {
       ) : !currentUser.organizationId ? (
         <section className="rounded-xl border border-[#DDD8CC] bg-white p-6">
           <Building2 className="mb-3 h-6 w-6 text-[#0E6466]" />
-          <h2 className="text-lg font-medium text-[#16213A]">Create your startup workspace</h2>
+          <h2 className="text-lg font-medium text-[#16213A]">Workspace not available</h2>
           <p className="mt-1 text-xs text-[#5A6275]">
-            A startup workspace is required before you can invite team members.
+            Your startup workspace is normally created automatically from your registration details. Sign in again to retry workspace setup.
           </p>
           <Link
-            to="/auth/onboarding"
-            className="mt-4 inline-flex items-center gap-2 rounded-md bg-[#0E6466] px-4 py-2 text-xs font-medium text-white hover:bg-[#0B4F51]"
+            to="/auth/login"
+            className="mt-4 inline-flex items-center gap-2 rounded-md border border-[#DDD8CC] bg-white px-4 py-2 text-xs font-medium text-[#0E6466] hover:border-[#0E6466]"
           >
-            <Building2 className="h-4 w-4" />
-            Create workspace
+            Sign in
           </Link>
         </section>
       ) : (

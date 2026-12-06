@@ -35,6 +35,7 @@ import {
   WorkflowApiError,
 } from '../../api/workflows';
 import { useApp } from '../../context/AppContext';
+import { StartupWorkspaceManagement } from './StartupWorkspaceManagement';
 import {
   ApiEmpty,
   ApiField,
@@ -48,6 +49,16 @@ import {
 
 type Props = { section: string };
 type AccountType = LedgerAccount['accountType'];
+type EvidenceCategory = 'receipt' | 'invoice' | 'bank_statement' | 'deliverable' | 'agreement' | 'other';
+
+const evidenceCategories: Array<{ value: EvidenceCategory; label: string }> = [
+  { value: 'receipt', label: 'Receipt' },
+  { value: 'invoice', label: 'Invoice' },
+  { value: 'bank_statement', label: 'Bank statement' },
+  { value: 'deliverable', label: 'Deliverable' },
+  { value: 'agreement', label: 'Agreement' },
+  { value: 'other', label: 'Other' },
+];
 
 const pageText: Record<string, { title: string; description: string }> = {
   dashboard: { title: 'Startup dashboard', description: 'Live workspace records from the grants, accounting, evidence, and operations APIs.' },
@@ -198,7 +209,7 @@ export const StartupApiPage: React.FC<Props> = ({ section }) => {
   if (!accessToken || !startupId) {
     return (
       <ApiPage title={title} description={description}>
-        <ApiEmpty>Sign in and finish startup workspace setup to use these API-backed features.</ApiEmpty>
+        <ApiEmpty>This account has no startup workspace yet. Sign in to retry automatic workspace setup.</ApiEmpty>
       </ApiPage>
     );
   }
@@ -209,25 +220,28 @@ export const StartupApiPage: React.FC<Props> = ({ section }) => {
       {notice && <ApiNotice>{notice}</ApiNotice>}
       {loading && <p className="text-xs text-[#5A6275]">Loading live workspace data…</p>}
       {section === 'dashboard' && (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {[
-            ['Grant awards', grants.length],
-            ['Ledger accounts', accounts.length],
-            ['Journal entries', journals.length],
-            ['Open tasks', tasks.filter((task) => task.status !== 'completed' && task.status !== 'cancelled').length],
-          ].map(([label, count]) => (
-            <ApiPanel key={label} title={String(label)}>
-              <p className="text-2xl font-semibold text-[#16213A]">{count}</p>
+        <div className="space-y-8">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['Grant awards', grants.length],
+              ['Ledger accounts', accounts.length],
+              ['Journal entries', journals.length],
+              ['Open tasks', tasks.filter((task) => task.status !== 'completed' && task.status !== 'cancelled').length],
+            ].map(([label, count]) => (
+              <ApiPanel key={label} title={String(label)}>
+                <p className="text-2xl font-semibold text-[#16213A]">{count}</p>
+              </ApiPanel>
+            ))}
+            <ApiPanel title="Recent grants">
+              {grants.length ? grants.slice(0, 3).map((grant) => (
+                <ApiRecordCard key={grant._id} title={grant.grantProgram && typeof grant.grantProgram !== 'string' ? grant.grantProgram.name : 'Grant award'} status={grant.status} subtitle={money(grant.awardedAmountMinor, grant.currency)} />
+              )) : <ApiEmpty>No grant awards are linked to this workspace yet.</ApiEmpty>}
             </ApiPanel>
-          ))}
-          <ApiPanel title="Recent grants">
-            {grants.length ? grants.slice(0, 3).map((grant) => (
-              <ApiRecordCard key={grant._id} title={grant.grantProgram && typeof grant.grantProgram !== 'string' ? grant.grantProgram.name : 'Grant award'} status={grant.status} subtitle={money(grant.awardedAmountMinor, grant.currency)} />
-            )) : <ApiEmpty>No grant awards are linked to this workspace yet.</ApiEmpty>}
-          </ApiPanel>
-          <ApiPanel title="Upcoming tasks">
-            {tasks.length ? tasks.slice(0, 3).map((task) => <ApiRecordCard key={task._id} title={task.title} status={task.status} subtitle={task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'No due date'} />) : <ApiEmpty>No tasks have been created.</ApiEmpty>}
-          </ApiPanel>
+            <ApiPanel title="Upcoming tasks">
+              {tasks.length ? tasks.slice(0, 3).map((task) => <ApiRecordCard key={task._id} title={task.title} status={task.status} subtitle={task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'No due date'} />) : <ApiEmpty>No tasks have been created.</ApiEmpty>}
+            </ApiPanel>
+          </div>
+          <StartupWorkspaceManagement />
         </div>
       )}
       {section === 'grants' && (
@@ -330,13 +344,26 @@ function JournalPanel({ accounts, entries, grants, busy, onCreate, onPost }: { a
   const [creditAccountId, setCreditAccountId] = useState('');
   const [amount, setAmount] = useState('');
   const [grantAwardId, setGrantAwardId] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
   const activeAccounts = accounts.filter((account) => account.status === 'active');
   return <div className="space-y-4">
     <ApiPanel title="Create balanced journal entry" description="Enter the amount in minor currency units (for example, 12500 = 125.00).">
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
         event.preventDefault();
         const minor = Math.round(Number(amount));
-        if (!Number.isFinite(minor) || minor <= 0 || !debitAccountId || !creditAccountId || debitAccountId === creditAccountId) return;
+        if (!Number.isSafeInteger(minor) || minor <= 0) {
+          setFormError('Enter a positive amount in minor currency units, such as 5000 for $50.00.');
+          return;
+        }
+        if (!debitAccountId || !creditAccountId) {
+          setFormError('Select both a debit account and a credit account.');
+          return;
+        }
+        if (debitAccountId === creditAccountId) {
+          setFormError('Choose two different accounts for the debit and credit.');
+          return;
+        }
+        setFormError(null);
         void onCreate({ entryDate, description: description.trim(), currency, grantAwardId: grantAwardId || undefined, lines: [{ accountId: debitAccountId, debitMinor: minor, creditMinor: 0 }, { accountId: creditAccountId, debitMinor: 0, creditMinor: minor }] });
         setDescription('');
         setAmount('');
@@ -350,6 +377,7 @@ function JournalPanel({ accounts, entries, grants, busy, onCreate, onPost }: { a
         <ApiSelect label="Grant award (optional)" value={grantAwardId} onChange={setGrantAwardId} options={[{ value: '', label: 'Not grant-specific' }, ...grants.map((grant) => ({ value: grant._id, label: grant.grantProgram && typeof grant.grantProgram !== 'string' ? grant.grantProgram.name : grant._id }))]} />
         <ApiSubmitButton disabled={busy || activeAccounts.length < 2}>Create draft</ApiSubmitButton>
       </form>
+      {formError && <ApiNotice kind="error">{formError}</ApiNotice>}
       {activeAccounts.length < 2 && <p className="mt-2 text-[11px] text-[#9B1C1C]">Configure at least two active accounts before creating a journal entry.</p>}
     </ApiPanel>
     <ApiPanel title="Journal entries">
@@ -416,8 +444,8 @@ function EvidencePanel({ evidence, grants, busy, onUpload, onDownload }: { evide
   return <div className="space-y-4">
     <ApiPanel title="Upload evidence" description="Files are uploaded to backend storage; the browser does not create local sample evidence.">
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); if (!file) return; void onUpload(file, category.trim(), grantAwardId || undefined); setFile(null); }}>
-        <label className="block text-xs font-medium text-[#16213A]">File<input type="file" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="mt-1 block w-full text-xs" /></label>
-        <ApiField label="Category" value={category} onChange={setCategory} required />
+        <label className="block text-xs font-medium text-[#16213A]">File<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="mt-1 block w-full text-xs" /><span className="mt-1 block text-[11px] font-normal text-[#5A6275]">PDF, JPEG, or PNG; maximum 20 MB.</span></label>
+        <ApiSelect label="Category" value={category} onChange={setCategory} required options={[{ value: '', label: 'Select a category' }, ...evidenceCategories]} />
         <ApiSelect label="Grant award (optional)" value={grantAwardId} onChange={setGrantAwardId} options={[{ value: '', label: 'Workspace evidence' }, ...grants.map((grant) => ({ value: grant._id, label: grant.grantProgram && typeof grant.grantProgram !== 'string' ? grant.grantProgram.name : grant._id }))]} />
         <ApiSubmitButton disabled={busy || !file}>Upload evidence</ApiSubmitButton>
       </form>
