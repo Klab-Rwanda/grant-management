@@ -15,10 +15,12 @@ import {
 } from '../api/auth';
 import {
   acceptWorkspaceInvitation,
+  createStartupWorkspace,
   getStartupWorkspace,
+  listMyStartupMemberships,
   saveStartupWorkspace,
 } from '../api/startups';
-import type { StartupWorkspace } from '../api/startups';
+import type { StartupMembership, StartupWorkspace } from '../api/startups';
 import {
   listMyInstitutionMemberships,
 } from '../api/workflows';
@@ -47,11 +49,13 @@ interface AppContextType {
     password: string;
     isPlatformAdmin?: boolean;
     rememberMe?: boolean;
+    skipStartupWorkspaceProvisioning?: boolean;
   }) => Promise<User>;
   registerWithBackend: (input: {
     name: string;
     email: string;
     password: string;
+    inviteToken?: string | null;
   }) => Promise<User>;
   acceptWorkspaceInvite: (inviteToken: string, userId?: string) => Promise<'STARTUP' | 'INSTITUTION'>;
   institutionMemberships: InstitutionMembership[];
@@ -196,9 +200,34 @@ function saveWorkspaceSelection(userId: string, type: 'STARTUP' | 'INSTITUTION',
   localStorage.setItem(`${WORKSPACE_SELECTION_PREFIX}${userId}`, JSON.stringify({ type, id }));
 }
 
-function resolveUserWorkspace(user: User, memberships: InstitutionMembership[]): User {
+function resolveUserWorkspace(
+  user: User,
+  memberships: InstitutionMembership[],
+  startupMemberships: StartupMembership[] = []
+): User {
   const savedSelection = readWorkspaceSelection(user.id);
-  const startup = getStartupWorkspace(user.id);
+  const cachedStartup = getStartupWorkspace(user.id);
+  const selectedStartupMembership = savedSelection?.type === 'STARTUP'
+    ? startupMemberships.find((membership) =>
+        typeof membership.startup !== 'string' &&
+        membership.startup !== null &&
+        membership.startup._id === savedSelection.id
+      )
+    : undefined;
+  const startupMembership = selectedStartupMembership ?? startupMemberships[0];
+  const startupFromMembership = startupMembership &&
+    typeof startupMembership.startup !== 'string' &&
+    startupMembership.startup !== null
+      ? {
+          id: startupMembership.startup._id,
+          name: startupMembership.startup.name,
+          slug: startupMembership.startup.slug,
+        }
+      : null;
+  const startup = startupFromMembership ?? cachedStartup;
+  if (startupFromMembership) {
+    saveStartupWorkspace(user.id, startupFromMembership);
+  }
   const savedInstitution = savedSelection?.type === 'INSTITUTION'
     ? memberships.find((membership) => {
         const institution = membership.institution;
@@ -220,7 +249,7 @@ function resolveUserWorkspace(user: User, memberships: InstitutionMembership[]):
       ...user,
       role: 'STARTUP_FOUNDER',
       workspaceType: 'STARTUP',
-      workspaceRole: 'founder_ceo',
+      workspaceRole: startupMembership?.role ?? 'founder_ceo',
       organizationId: startup.id,
       organizationName: startup.name,
     };
@@ -230,7 +259,7 @@ function resolveUserWorkspace(user: User, memberships: InstitutionMembership[]):
       ...user,
       role: 'STARTUP_FOUNDER',
       workspaceType: 'STARTUP',
-      workspaceRole: 'founder_ceo',
+      workspaceRole: startupMembership?.role ?? 'founder_ceo',
       organizationId: startup.id,
       organizationName: startup.name,
     };
@@ -265,6 +294,32 @@ function mapBackendUser(auth: AuthResponse, isPlatformAdmin = false): User {
     organizationName: isPlatformAdmin
       ? 'Platform Governance'
       : workspace?.name ?? 'My Workspace',
+  };
+}
+
+async function createStartupWorkspaceForUser(user: User, accessToken: string): Promise<User> {
+  const name = user.name.trim() || user.email.split('@')[0] || 'My Startup';
+  const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'startup';
+  const slug = `${slugBase}-${user.id.slice(-8).toLowerCase()}`;
+  const { startup } = await createStartupWorkspace(accessToken, {
+    name,
+    legalName: name,
+    slug,
+  });
+  const workspace: StartupWorkspace = {
+    id: startup.id,
+    name: startup.name,
+    slug: startup.slug,
+  };
+  saveStartupWorkspace(user.id, workspace);
+  saveWorkspaceSelection(user.id, 'STARTUP', workspace.id);
+  return {
+    ...user,
+    role: 'STARTUP_FOUNDER',
+    workspaceType: 'STARTUP',
+    workspaceRole: 'founder_ceo',
+    organizationId: workspace.id,
+    organizationName: workspace.name,
   };
 }
 
@@ -463,13 +518,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     try {
-      const result = await listMyInstitutionMemberships(accessToken);
-      setInstitutionMemberships(result.memberships);
+      const [institutionResult, startupResult] = await Promise.all([
+        listMyInstitutionMemberships(accessToken),
+        listMyStartupMemberships(accessToken),
+      ]);
+      setInstitutionMemberships(institutionResult.memberships);
       setWorkspaceError(null);
-      setCurrentUser((user) => resolveUserWorkspace(user, result.memberships));
+      setCurrentUser((user) =>
+        resolveUserWorkspace(user, institutionResult.memberships, startupResult.memberships)
+      );
     } catch (error) {
       setWorkspaceError(
-        error instanceof Error ? error.message : 'Could not load institution workspaces.'
+        error instanceof Error ? error.message : 'Could not load workspace memberships.'
       );
       throw error;
     }
@@ -510,6 +570,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     password,
     isPlatformAdmin = false,
     rememberMe = true,
+    skipStartupWorkspaceProvisioning = false,
   }) => {
     const auth = isPlatformAdmin
       ? await loginPlatformAdmin({ email, password })
@@ -518,16 +579,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const user = persistAuthSession(auth, { isPlatformAdmin, rememberMe });
     if (!isPlatformAdmin) {
       try {
-        const result = await listMyInstitutionMemberships(auth.accessToken);
-        setInstitutionMemberships(result.memberships);
+        const [institutionResult, startupResult] = await Promise.all([
+          listMyInstitutionMemberships(auth.accessToken),
+          listMyStartupMemberships(auth.accessToken),
+        ]);
+        setInstitutionMemberships(institutionResult.memberships);
         setWorkspaceError(null);
-        const resolvedUser = resolveUserWorkspace(user, result.memberships);
+        const resolvedUser = resolveUserWorkspace(
+          user,
+          institutionResult.memberships,
+          startupResult.memberships
+        );
+        if (!resolvedUser.organizationId && !skipStartupWorkspaceProvisioning) {
+          const workspaceUser = await createStartupWorkspaceForUser(
+            resolvedUser,
+            auth.accessToken
+          );
+          setCurrentUser(workspaceUser);
+          return workspaceUser;
+        }
         setCurrentUser(resolvedUser);
         return resolvedUser;
       } catch (error) {
         setWorkspaceError(
-          error instanceof Error ? error.message : 'Could not load institution workspaces.'
+          error instanceof Error ? error.message : 'Could not load workspace memberships.'
         );
+        throw error;
       }
     }
     return user;
@@ -537,9 +614,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     name,
     email,
     password,
+    inviteToken,
   }) => {
     const auth = await registerAccount({ name, email, password });
-    return persistAuthSession(auth, { isPlatformAdmin: false, rememberMe: true });
+    const user = persistAuthSession(auth, { isPlatformAdmin: false, rememberMe: true });
+    if (inviteToken) return user;
+
+    const workspaceUser = await createStartupWorkspaceForUser(user, auth.accessToken);
+    setCurrentUser(workspaceUser);
+    return workspaceUser;
   };
 
   const acceptWorkspaceInvite: AppContextType['acceptWorkspaceInvite'] = async (inviteToken, userId) => {
@@ -553,8 +636,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (accepted.workspaceModel === 'Startup' && accepted.startupId) {
       const workspace: StartupWorkspace = {
         id: accepted.startupId,
-        name: 'Startup workspace',
-        slug: '',
+        name: accepted.startupName ?? 'Startup workspace',
+        slug: accepted.startupSlug ?? '',
       };
       saveStartupWorkspace(acceptedUserId, workspace);
       saveWorkspaceSelection(acceptedUserId, 'STARTUP', workspace.id);
@@ -605,15 +688,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           readStoredAdminFlag()
         );
         try {
-          const result = await listMyInstitutionMemberships(token);
+          const [institutionResult, startupResult] = await Promise.all([
+            listMyInstitutionMemberships(token),
+            listMyStartupMemberships(token),
+          ]);
           if (cancelled) return;
-          setInstitutionMemberships(result.memberships);
+          setInstitutionMemberships(institutionResult.memberships);
           setWorkspaceError(null);
-          setCurrentUser(resolveUserWorkspace(backendUser, result.memberships));
+          const resolvedUser = resolveUserWorkspace(
+            backendUser,
+            institutionResult.memberships,
+            startupResult.memberships
+          );
+          const openingInvitation = new URLSearchParams(window.location.search).has('inviteToken');
+          if (!resolvedUser.organizationId && !openingInvitation) {
+            const workspaceUser = await createStartupWorkspaceForUser(resolvedUser, token);
+            if (cancelled) return;
+            setCurrentUser(workspaceUser);
+          } else {
+            setCurrentUser(resolvedUser);
+          }
         } catch (error) {
           if (cancelled) return;
           setWorkspaceError(
-            error instanceof Error ? error.message : 'Could not load institution workspaces.'
+            error instanceof Error ? error.message : 'Could not load workspace memberships.'
           );
           setCurrentUser(backendUser);
         }

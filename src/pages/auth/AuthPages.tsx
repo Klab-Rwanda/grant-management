@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, Link, Navigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
@@ -20,7 +20,7 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteToken = searchParams.get('inviteToken');
-  const { loginWithBackend, acceptWorkspaceInvite } = useApp();
+  const { loginWithBackend, acceptWorkspaceInvite, currentUser, isAuthenticated } = useApp();
 
   const [email, setEmail] = useState(() => searchParams.get('email') || '');
   const [password, setPassword] = useState('');
@@ -48,6 +48,7 @@ export const LoginPage: React.FC = () => {
         password,
         isPlatformAdmin,
         rememberMe,
+        skipStartupWorkspaceProvisioning: Boolean(inviteToken),
       });
       const workspaceType = inviteToken
         ? await acceptWorkspaceInvite(inviteToken, user.id)
@@ -57,7 +58,9 @@ export const LoginPage: React.FC = () => {
           ? '/admin/tenants'
           : workspaceType === 'INSTITUTION'
             ? '/institution/dashboard'
-            : '/startup/dashboard'
+            : workspaceType === 'STARTUP'
+              ? '/startup/dashboard'
+              : '/auth/register'
       );
     } catch (err) {
       if (err instanceof Error) {
@@ -69,6 +72,19 @@ export const LoginPage: React.FC = () => {
       setIsSubmitting(false);
     }
   };
+
+  if (isAuthenticated && !inviteToken && currentUser.workspaceType) {
+    return (
+      <Navigate
+        to={currentUser.role === 'PLATFORM_ADMIN'
+          ? '/admin/tenants'
+          : currentUser.workspaceType === 'INSTITUTION'
+            ? '/institution/dashboard'
+            : '/startup/dashboard'}
+        replace
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-[#F7F5F0]">
@@ -216,10 +232,12 @@ export const LoginPage: React.FC = () => {
           </form>
 
           <Link
-            to="/auth/register"
+            to={inviteToken
+              ? `/auth/register?inviteToken=${encodeURIComponent(inviteToken)}&email=${encodeURIComponent(email.trim())}`
+              : '/auth/register'}
             className="w-full py-2.5 px-4 bg-white border border-[#DDD8CC] hover:border-[#0E6466] text-[#0E6466] font-medium text-xs rounded-md shadow-sm transition flex items-center justify-center gap-2"
           >
-            Create an account <ArrowRight className="w-3.5 h-3.5" />
+            {inviteToken ? 'Create account with invitation' : 'Create an account'} <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       </div>
@@ -230,7 +248,7 @@ export const LoginPage: React.FC = () => {
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { registerWithBackend, acceptWorkspaceInvite } = useApp();
+  const { registerWithBackend, acceptWorkspaceInvite, currentUser, isAuthenticated } = useApp();
   const inviteToken = searchParams.get('inviteToken');
 
   const [fullName, setFullName] = useState('');
@@ -291,18 +309,30 @@ export const RegisterPage: React.FC = () => {
         name: trimmedName,
         email: trimmedEmail,
         password,
+        inviteToken,
       });
       const workspaceType = inviteToken
         ? await acceptWorkspaceInvite(inviteToken, user.id)
         : user.workspaceType;
-      navigate(workspaceType === 'INSTITUTION' ? '/institution/dashboard' : '/startup/dashboard');
+      if (!workspaceType) {
+        throw new Error('Your account was created, but workspace setup did not complete. Sign in to try again.');
+      }
+      navigate(
+        workspaceType === 'INSTITUTION'
+          ? '/institution/dashboard'
+          : '/startup/dashboard'
+      );
     } catch (err) {
       if (err instanceof StartupApiError) {
-        setError(`Your account was created, but the invitation could not be accepted: ${err.message}`);
+        setError(inviteToken
+          ? `Your account was created, but the invitation could not be accepted: ${err.message}`
+          : `Your account was created, but workspace setup did not complete: ${err.message}. Sign in to try again.`);
       } else if (err instanceof AuthApiError) {
         setError(err.message);
       } else if (err instanceof Error) {
-        setError(`Your account was created, but the invitation could not be accepted: ${err.message}`);
+        setError(inviteToken
+          ? `Your account was created, but the invitation could not be accepted: ${err.message}`
+          : err.message);
       } else {
         setError('Unable to create your account right now. Please try again.');
       }
@@ -310,6 +340,15 @@ export const RegisterPage: React.FC = () => {
       setIsSubmitting(false);
     }
   };
+
+  if (isAuthenticated && !inviteToken && currentUser.workspaceType) {
+    return (
+      <Navigate
+        to={currentUser.workspaceType === 'INSTITUTION' ? '/institution/dashboard' : '/startup/dashboard'}
+        replace
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-[#F7F5F0]">
@@ -323,16 +362,18 @@ export const RegisterPage: React.FC = () => {
 
         <div className="max-w-md my-auto">
           <h1 className="text-3xl font-serif font-normal leading-tight text-white mb-4">
-            Create your Grant Ledger account
+            {inviteToken ? 'Join your workspace' : 'Create your account and workspace'}
           </h1>
           <p className="text-xs text-[#CBD5E1] leading-relaxed">
-            Register once with your name, email, and password to access your startup or grant workspace.
+            {inviteToken
+              ? 'Create your account to join the workspace you were invited to.'
+              : 'Your startup workspace is created automatically from your registration details.'}
           </p>
           <div className="mt-8 space-y-3">
             {[
               'Track grants, tranches, and milestones',
               'Maintain a double-entry ledger and evidence vault',
-              'Accept startup or institution workspace invitations',
+              inviteToken ? 'Accept your workspace invitation' : 'Start using your startup workspace',
             ].map((item) => (
               <div key={item} className="flex items-center gap-2.5 text-xs text-[#E2E8F0]">
                 <CheckCircle2 className="w-4 h-4 text-[#8FD3D1] shrink-0" />
@@ -350,8 +391,14 @@ export const RegisterPage: React.FC = () => {
       <div className="w-full lg:w-7/12 flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-lg space-y-5">
           <div>
-            <h2 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">Create your account</h2>
-            <p className="text-[11px] text-[#5A6275] mt-1">Enter your name, email, and a secure password (at least 8 characters).</p>
+            <h2 className="text-3xl font-serif font-normal text-[#16213A] tracking-tight">
+              {inviteToken ? 'Create your account' : 'Create your account and workspace'}
+            </h2>
+            <p className="text-[11px] text-[#5A6275] mt-1">
+              {inviteToken
+                ? 'Enter your name, email, and a secure password to join your invited workspace.'
+                : 'Enter your name, email, and a secure password. Your startup workspace will be created automatically from your name.'}
+            </p>
           </div>
 
           {error && (
@@ -381,10 +428,11 @@ export const RegisterPage: React.FC = () => {
                 type="email"
                 required
                 autoComplete="email"
+                readOnly={Boolean(searchParams.get('email'))}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="name@organization.com"
-                className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] focus:outline-none focus:border-[#0E6466]"
+                className="w-full px-3 py-2 bg-white border border-[#DDD8CC] rounded-md text-[#16213A] read-only:bg-[#F7F5F0] focus:outline-none focus:border-[#0E6466]"
               />
             </div>
 

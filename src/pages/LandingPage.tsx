@@ -4,7 +4,14 @@ import { Building2, MailCheck, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export const LandingPage: React.FC = () => {
-  const { isAuthenticated } = useApp();
+  const { isAuthenticated, currentUser } = useApp();
+  const authenticatedDestination = currentUser.role === 'PLATFORM_ADMIN'
+    ? '/admin/tenants'
+    : !currentUser.organizationId
+      ? '/auth/login'
+    : currentUser.workspaceType === 'INSTITUTION'
+      ? '/institution/dashboard'
+      : '/startup/dashboard';
 
   return (
     <main className="min-h-screen bg-[#F7F5F0] text-[#16213A]">
@@ -18,7 +25,7 @@ export const LandingPage: React.FC = () => {
         <nav className="flex items-center gap-3 text-sm">
           {isAuthenticated ? (
             <Link
-              to="/startup/team"
+              to={authenticatedDestination}
               className="rounded-md bg-[#0E6466] px-4 py-2 font-medium text-white hover:bg-[#0B4F51]"
             >
               Open workspace
@@ -48,13 +55,12 @@ export const LandingPage: React.FC = () => {
             A clear place to start managing your grant workspace.
           </h1>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-[#5A6275]">
-            Create an account, register your startup workspace, and invite finance or operations teammates.
-            No sample organizations or financial records are loaded.
+            Create an account and your startup workspace is set up automatically from your name. Invitation links let teammates join an existing workspace.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             {isAuthenticated ? (
               <Link
-                to="/startup/team"
+                to={authenticatedDestination}
                 className="rounded-md bg-[#0E6466] px-5 py-3 text-sm font-medium text-white hover:bg-[#0B4F51]"
               >
                 Manage startup workspace
@@ -83,7 +89,7 @@ export const LandingPage: React.FC = () => {
           <ul className="mt-6 space-y-5 text-sm text-[#5A6275]">
             <li className="flex gap-3">
               <Building2 className="h-5 w-5 shrink-0 text-[#0E6466]" />
-              <span>Create a startup workspace with your organization details.</span>
+              <span>Register with your name and your startup workspace is created automatically.</span>
             </li>
             <li className="flex gap-3">
               <MailCheck className="h-5 w-5 shrink-0 text-[#0E6466]" />

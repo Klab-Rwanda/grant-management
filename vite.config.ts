@@ -1,7 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const backendTarget = 'http://localhost:3002'
+const backendPort = Number(process.env.BACKEND_PORT || 3000)
+const backendTarget = `http://localhost:${backendPort}`
 const emailServerTarget = `http://localhost:${process.env.EMAIL_SERVER_PORT || 3001}`
 
 const apiProxy = {

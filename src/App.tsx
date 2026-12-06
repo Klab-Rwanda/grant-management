@@ -5,8 +5,6 @@ import { AppLayout } from './components/layout/AppLayout';
 import { DataUnavailablePage } from './components/common/DataUnavailablePage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage, RegisterPage } from './pages/auth/AuthPages';
-import { OnboardingWizard } from './pages/auth/OnboardingWizard';
-import { TeamRolesPage } from './pages/startup/TeamRolesPage';
 import { StartupApiPage } from './pages/startup/StartupApiPage';
 import { InstitutionApiPage } from './pages/institution/InstitutionApiPage';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
@@ -23,7 +21,7 @@ export const App: React.FC = () => {
           <Route path="/auth/login" element={<LoginPage />} />
           <Route path="/auth/register" element={<RegisterPage />} />
           <Route path="/auth/forgot" element={<DataUnavailablePage title="Password reset" />} />
-          <Route path="/auth/onboarding" element={<OnboardingWizard />} />
+          <Route path="/auth/onboarding" element={<Navigate to="/startup/dashboard" replace />} />
 
           {/* Routes backed by startup APIs. Unsupported legacy features retain explicit empty states. */}
           <Route path="/startup" element={<AppLayout title="Dashboard" breadcrumbs={['Dashboard']} />}>
@@ -48,7 +46,7 @@ export const App: React.FC = () => {
             <Route path="reports" element={<DataUnavailablePage title="Reports" />} />
             <Route path="notifications" element={<DataUnavailablePage title="Notifications" />} />
             <Route path="bank-import" element={<DataUnavailablePage title="Bank import" />} />
-            <Route path="team" element={<TeamRolesPage />} />
+            <Route path="team" element={<Navigate to="/startup/dashboard" replace />} />
             <Route path="integrations" element={<DataUnavailablePage title="Integrations" />} />
           </Route>
 
